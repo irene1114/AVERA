@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AVERA 電子衣櫥 · 線上試衣間</title>
+  <meta name="description" content="AVERA：匯入自己的衣服、在寫實人偶上試穿、依天氣與場合推薦穿搭的電子衣櫥。">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">A</span>
+        <div><div class="brand-name">AVERA</div><div class="brand-sub">電子衣櫥 · 線上試衣</div></div>
+      </div>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidebar-foot" id="sideFoot"></div>
+    </aside>
+    <main class="main" id="main" tabindex="-1"></main>
+  </div>
+
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="modal-backdrop" data-action="close-modal"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" id="modalCard"></div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <input type="file" id="fileInput" accept="image/*" hidden>
+  <input type="file" id="jsonInput" accept="application/json,.json" hidden>
+
+  <!-- 純原生 JavaScript，無需安裝任何套件；直接雙擊 index.html 即可執行 -->
+  <script src="js/colors.js"></script>
+  <script src="js/garments.js"></script>
+  <script src="js/avatar.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/importer.js"></script>
+  <script src="js/recommend.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
