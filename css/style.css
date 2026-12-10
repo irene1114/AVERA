@@ -113,7 +113,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .item .wear-mark { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; display: none; place-items: center; font-size: 12px; }
 .item.on .wear-mark { display: grid; }
 .item.dim { opacity: .5; }
-.slider-row { display: grid; grid-template-columns: 64px 1fr 44px; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+.slider-row { display: grid; grid-template-columns: 52px 1fr 70px; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 13px; }
 .slider-row output { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .section-title { font-size: 12px; letter-spacing: .12em; color: var(--ink-3); font-weight: 700; margin: 16px 0 8px; text-transform: uppercase; }
 .section-title:first-child { margin-top: 0; }
@@ -246,3 +246,37 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
   .grid2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) { #sumLine { display: none; } }
+
+/* ── 首次設定精靈 ── */
+.onb-modal .modal-card { width: min(1000px, 95vw); overflow: hidden; }
+.onb { display: grid; grid-template-columns: 340px 1fr; min-height: 620px; }
+.onb-left { background: radial-gradient(120% 70% at 50% 18%, #fffdf9 0%, #f2ebe1 55%, #e7ddcf 100%); padding: 22px 18px 16px; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.onb-preview { flex: 1; min-height: 440px; }
+.onb-preview svg { width: 100%; height: 100%; }
+.onb-right { display: flex; flex-direction: column; padding: 24px 30px 20px; max-height: 92vh; overflow: auto; }
+.onb-steps { display: flex; gap: 6px; margin-bottom: 26px; flex-wrap: wrap; }
+.onb-step { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-3); padding-right: 8px; }
+.onb-step span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line-2); font-size: 11.5px; background: #fff; }
+.onb-step.cur { color: var(--ink); font-weight: 600; } .onb-step.cur span { background: var(--ink); border-color: var(--ink); color: #fff; }
+.onb-step.done span { background: var(--sage-soft); border-color: var(--sage-soft); color: var(--good); }
+.onb-body { flex: 1; }
+.onb-foot { display: flex; gap: 8px; align-items: center; padding-top: 18px; border-top: 1px solid var(--line); margin-top: 18px; }
+.onb-choice { flex: 1; border: 1px solid var(--line-2); background: #fff; border-radius: 14px; padding: 18px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.onb-choice .sym { font-size: 22px; color: var(--ink-3); }
+.onb-choice.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); } .onb-choice.on .sym { color: var(--accent); }
+.onb-num { display: flex; align-items: center; gap: 6px; } .onb-num input { width: 92px; } .onb-num span { color: var(--ink-2); font-size: 13px; }
+.shape-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.shape { border: 1px solid var(--line); background: linear-gradient(180deg, #faf7f2, #f1ebe2); border-radius: 12px; padding: 6px 6px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; }
+.shape svg { width: 100%; height: 150px; }
+.shape.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); font-weight: 600; }
+.onb-option { text-align: left; border: 1px solid var(--line-2); background: #fff; border-radius: 14px; padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.onb-option.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+.sidebar-foot .hello { font-family: var(--serif); font-size: 15px; color: var(--ink); margin-bottom: 6px; }
+@media (max-width: 900px) {
+  .onb { grid-template-columns: 1fr; }
+  .onb-left { border-right: 0; border-bottom: 1px solid var(--line); padding: 10px; }
+  .onb-preview { min-height: 0; height: 260px; flex: none; }
+  .onb-right { padding: 18px; max-height: none; }
+  .onb-modal .modal-card { overflow: auto; }
+  .shape-grid { grid-template-columns: repeat(2, 1fr); }
+}

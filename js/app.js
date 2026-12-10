@@ -43,6 +43,7 @@
       this.bind();
       const h = location.hash.slice(1);
       this.go(PAGES.some(p => p[0] === h) ? h : 'fitting');
+      if (!this.S.onboarded) this.openOnboarding(true);
       this.loadWeather();
     },
 
@@ -65,7 +66,8 @@
     renderNavBadges() {
       const n = this.S.items.filter(i => i.status === 'laundry').length;
       const b = $('#laundryBadge'); if (b) { b.hidden = !n; b.textContent = n; b.title = `洗衣籃 ${n} 件`; }
-      $('#sideFoot').innerHTML = `衣櫥共 ${this.S.items.length} 件<br>資料僅儲存在你的瀏覽器`;
+      const nm = this.S.profile && this.S.profile.name;
+      $('#sideFoot').innerHTML = `${nm ? `<div class="hello">嗨，${esc(nm)} 👋</div>` : ''}衣櫥共 ${this.S.items.length} 件<br>資料僅儲存在你的瀏覽器`;
     },
     go(page) {
       this.page = page; location.hash = page;
@@ -173,10 +175,11 @@
       }
       if (ui.fitTab === 'body') {
         const sl = (k, n, min, max, step, fmt) => `<div class="slider-row"><span>${n}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${b[k]}" data-input="body" data-k="${k}"><output id="o-${k}">${fmt(b[k])}</output></div>`;
-        const pct = v => Math.round(v * 100) + '%';
-        return `<div class="section-title">身形</div>
+        const cm = k => v => '約 ' + this.toCm(Object.assign({}, b, { [k]: v }), k) + 'cm';
+        return `<button class="btn" style="width:100%;margin-bottom:14px" data-action="edit-body">📏 重新填寫身形資料（公分 / 體型）</button>
+          <div class="section-title">身形</div>
           <div class="chips" style="margin-bottom:12px">${[['female', '女性'], ['male', '男性']].map(([k, n]) => `<button class="chip ${b.figure === k ? 'on' : ''}" data-action="body-set" data-k="figure" data-v="${k}">${n}</button>`).join('')}</div>
-          ${sl('height', '身高', 145, 195, 1, v => v + 'cm')}${sl('shoulder', '肩寬', 0, 1, 0.01, pct)}${sl('bust', '胸圍', 0, 1, 0.01, pct)}${sl('waist', '腰圍', 0, 1, 0.01, pct)}${sl('hip', '臀圍', 0, 1, 0.01, pct)}
+          ${sl('height', '身高', 145, 195, 1, v => v + 'cm')}${sl('shoulder', '肩寬', 0, 1, 0.01, cm('shoulder'))}${sl('bust', '胸圍', 0, 1, 0.01, cm('bust'))}${sl('waist', '腰圍', 0, 1, 0.01, cm('waist'))}${sl('hip', '臀圍', 0, 1, 0.01, cm('hip'))}
           <div class="section-title">膚色</div><div class="swatches">${AV.SKINS.map(c => `<button class="sw ${b.skin === c ? 'on' : ''}" style="background:${c}" data-action="body-set" data-k="skin" data-v="${c}" aria-label="膚色"></button>`).join('')}<input type="color" value="${b.skin}" data-input="body-color" data-k="skin" title="自訂膚色"></div>
           <div class="section-title">髮型</div><div class="chips">${Object.entries(AV.HAIR_STYLES).map(([k, n]) => `<button class="chip ${b.hair === k ? 'on' : ''}" data-action="body-set" data-k="hair" data-v="${k}">${n}</button>`).join('')}</div>
           <div class="section-title">髮色</div><div class="swatches">${AV.HAIR_COLORS.map(c => `<button class="sw ${b.hairColor === c ? 'on' : ''}" style="background:${c}" data-action="body-set" data-k="hairColor" data-v="${c}" aria-label="髮色"></button>`).join('')}<input type="color" value="${b.hairColor}" data-input="body-color" data-k="hairColor" title="自訂髮色"></div>
@@ -540,6 +543,8 @@
             <div class="row"><button class="btn primary" data-action="export">${icon('dl')}匯出備份（JSON）</button><button class="btn" data-action="import">匯入備份</button></div></div>
           <div class="card pad"><h3>重新開始</h3><p class="small muted">${S.sample ? '目前使用的是範例衣櫥。' : ''}清空後即可從零開始建立自己的衣櫥；人偶外觀設定會保留。</p>
             <div class="row"><button class="btn danger" data-action="reset-empty">清空衣櫥，從零開始</button><button class="btn ghost" data-action="reset-sample">還原範例衣櫥</button></div></div>
+          <div class="card pad"><h3>個人資料與身形</h3><p class="small muted">${S.profile && S.profile.name ? `暱稱：${esc(S.profile.name)}<br>` : ''}${S.body.figure === 'male' ? '男性' : '女性'} · ${S.body.height} cm · 肩 ${this.toCm(S.body, 'shoulder')} / 胸 ${this.toCm(S.body, 'bust')} / 腰 ${this.toCm(S.body, 'waist')} / 臀 ${this.toCm(S.body, 'hip')} cm</p>
+            <div class="row"><button class="btn" data-action="edit-body">📏 重新填寫身形資料</button><button class="btn ghost" data-action="rerun-onb">重新執行首次設定</button></div></div>
           <div class="card pad"><h3>偏好</h3>
             <label class="check" style="margin:8px 0"><span class="toggle"><input type="checkbox" ${S.settings.autoLaundry ? 'checked' : ''} data-input="auto-laundry"><span></span></span> 記錄穿搭後自動放入洗衣籃</label>
             <div class="field" style="margin-top:12px"><label>預設天氣城市</label><select data-input="city">${Object.entries(W.CITIES).map(([k, v]) => `<option value="${k}" ${S.settings.city === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div></div>
@@ -576,7 +581,7 @@
       document.addEventListener('change', e => {
         const el = e.target; const fn = el.dataset && this.changes[el.dataset.input]; if (fn) fn.call(this, el, e);
       });
-      document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').classList.contains('open')) this.closeModal(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').classList.contains('open') && !this.onb) this.closeModal(); });
       // 拖放照片
       document.addEventListener('dragover', e => { if (e.target.closest('.drop')) { e.preventDefault(); e.target.closest('.drop').classList.add('over'); } });
       document.addEventListener('dragleave', e => { const d = e.target.closest('.drop'); if (d) d.classList.remove('over'); });
@@ -593,7 +598,7 @@
 
     actions: {
       go(el) { this.closeModal(); this.go(el.dataset.page); },
-      'close-modal'() { this.closeModal(); },
+      'close-modal'() { if (this.onb) return; this.closeModal(); },
       // 試衣間
       wear(el) { this.wear(el.dataset.id); this.save(); this.refreshStage(); },
       unwear(el) { this.wear(el.dataset.id); this.save(); this.refreshStage(); },
@@ -744,13 +749,14 @@
         inp.click();
       },
       async 'reset-empty'() { if (!confirm('確定清空所有衣物、穿搭與紀錄？（建議先匯出備份）')) return; const body = this.S.body; await Store.reset(true); this.S.body = body; this.save(); this.go('closet'); },
+      'rerun-onb'() { this.openOnboarding(true); },
       async 'reset-sample'() { if (!confirm('還原為範例衣櫥？目前的資料會被取代。')) return; await Store.reset(false); this.renderNav(); this.go('fitting'); }
     },
 
     inputs: {
       body(el) {
         const k = el.dataset.k, v = k === 'height' ? +el.value : +el.value;
-        this.S.body[k] = v; const o = $('#o-' + k); if (o) o.textContent = k === 'height' ? v + 'cm' : Math.round(v * 100) + '%';
+        this.S.body[k] = v; const o = $('#o-' + k); if (o) o.textContent = k === 'height' ? v + 'cm' : '約 ' + this.toCm(this.S.body, k) + 'cm';
         this.save(); cancelAnimationFrame(this._raf); this._raf = requestAnimationFrame(() => this.refreshStage());
       },
       'body-color'(el) { this.S.body[el.dataset.k] = el.value; this.save(); cancelAnimationFrame(this._raf); this._raf = requestAnimationFrame(() => this.refreshStage()); },
@@ -798,5 +804,5 @@
   };
 
   window.App = App;
-  App.init();
+  document.addEventListener('DOMContentLoaded', () => App.init());
 })();

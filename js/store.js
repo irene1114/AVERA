@@ -142,6 +142,10 @@
     reset(empty) {
       const s = sampleState();
       if (empty) { s.items = []; s.outfits = []; s.logs = {}; s.current = {}; s.sample = false; }
+      const prev = this.state || {};
+      if (prev.profile) s.profile = prev.profile;
+      if (prev.onboarded) s.onboarded = true;
+      if (prev.body) s.body = prev.body;
       this.state = s; return this.save();
     },
     uid, dayStr, daysAgo, makeItem
