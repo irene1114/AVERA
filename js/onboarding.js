@@ -97,15 +97,12 @@
             : `<div class="shape-grid">${shapes.map(([k, n, v]) => `<button class="shape ${o.shape === k ? 'on' : ''}" data-action="onb-shape" data-v="${k}">${AV.render(Object.assign({}, b, v, { face: 'mannequin', hair: b.figure === 'male' ? 'short' : 'bun' }), { top: '__t', bottom: '__b' }, PREVIEW_ITEMS.fitted, { viewBox: '40 120 320 470' })}<span>${n}</span></button>`).join('')}</div>`}`;
       } else if (o.step === 3) {
         body = `<h2>外觀</h2><p class="muted small">讓人偶看起來更像你。</p>
-          <div class="section-title">膚色</div><div class="swatches">${AV.SKINS.map(c => `<button class="sw ${b.skin === c ? 'on' : ''}" style="background:${c};width:32px;height:32px" data-action="onb-set" data-k="skin" data-v="${c}" aria-label="膚色"></button>`).join('')}<input type="color" value="${b.skin}" data-input="onb-color" data-k="skin" title="自訂"></div>
-          <div class="section-title">髮型</div><div class="chips">${Object.entries(AV.HAIR_STYLES).map(([k, n]) => `<button class="chip ${b.hair === k ? 'on' : ''}" data-action="onb-set" data-k="hair" data-v="${k}">${n}</button>`).join('')}</div>
-          <div class="section-title">髮色</div><div class="swatches">${AV.HAIR_COLORS.map(c => `<button class="sw ${b.hairColor === c ? 'on' : ''}" style="background:${c};width:32px;height:32px" data-action="onb-set" data-k="hairColor" data-v="${c}" aria-label="髮色"></button>`).join('')}<input type="color" value="${b.hairColor}" data-input="onb-color" data-k="hairColor" title="自訂"></div>
-          <div class="section-title">臉部</div><div class="chips">${[['real', '寫實五官'], ['mannequin', '人台（無五官）']].map(([k, n]) => `<button class="chip ${b.face === k ? 'on' : ''}" data-action="onb-set" data-k="face" data-v="${k}">${n}</button>`).join('')}</div>`;
+          ${this.appearanceHTML(b, 'onb-set', 'onb-color')}`;
       } else {
         const hasOwn = !this.S.sample && this.S.items.length;
         const opts = [
           ...(hasOwn ? [['keep', '保留目前的衣櫥', `繼續使用現有的 ${this.S.items.length} 件衣物。`]] : []),
-          ['sample', '先用範例衣櫥體驗', '內建 29 件衣服與兩週穿搭紀錄，可以馬上試用所有功能；之後在「設定」一鍵清空。'],
+          ['sample', '先用範例衣櫥體驗', `內建${o.body.figure === 'male' ? '男生衣櫥 28' : '女生衣櫥 29'} 件衣服與兩週穿搭紀錄，可以馬上試用所有功能；之後在「設定」一鍵清空。`],
           ['empty', '從空衣櫥開始', '直接拍照上傳自己的衣服，建立專屬衣櫥。']
         ];
         body = `<h2>${o.name ? esc(o.name) + '，' : ''}最後一步</h2><p class="muted small">要怎麼開始你的衣櫥？</p>
@@ -129,8 +126,8 @@
     async finishOnb() {
       const o = this.onb;
       if (o.full) {
-        if (o.start === 'sample' && !this.S.sample) await Store.reset(false);
-        if (o.start === 'empty') await Store.reset(true);
+        if (o.start === 'sample' && (!this.S.sample || this.S.sampleFigure !== o.body.figure)) await Store.reset(false, o.body.figure);
+        if (o.start === 'empty') await Store.reset(true, o.body.figure);
       }
       const S = this.S;
       S.body = Object.assign({}, o.body);
@@ -155,9 +152,8 @@
     'onb-cancel'() { this.onb = null; $('#modal').classList.remove('onb-modal'); this.closeModal(); },
     'onb-figure'(el) {
       const o = this.onb, b = o.body, fig = el.dataset.v; if (b.figure === fig) return;
-      b.figure = fig;
-      if (fig === 'male') { if (b.height < 165) b.height = 173; if (!['short', 'medium'].includes(b.hair)) b.hair = 'short'; }
-      else { if (b.height > 175) b.height = 162; if (['short'].includes(b.hair)) b.hair = 'long'; }
+      b.figure = fig; Object.assign(b, AV.FIGURE_DEFAULTS[fig]);
+      if (fig === 'male') { if (b.height < 165) b.height = 173; } else { if (b.height > 175) b.height = 162; }
       Object.assign(b, { shoulder: .5, bust: .5, waist: .45, hip: .5 }); o.shape = null;
       o.cm = Object.fromEntries(Object.keys(MEAS_NAMES).map(k => [k, this.toCm(b, k)]));
       this.renderOnb();

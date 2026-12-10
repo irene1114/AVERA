@@ -14,7 +14,7 @@
   function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
   function group(items) {
-    const g = { top: [], bottom: [], dress: [], outer: [], shoes: [], hat: [], scarf: [], bag: [] };
+    const g = { top: [], bottom: [], dress: [], outer: [], shoes: [], hat: [], scarf: [], tie: [], bag: [] };
     for (const it of items) { const s = G.slotOf(it); if (g[s]) g[s].push(it); }
     return g;
   }
@@ -40,7 +40,7 @@
     let occHit = 0;
     const fs = [];
     for (const [k, it] of parts) {
-      if (k === 'bag' || k === 'hat' || k === 'scarf') continue;
+      if (k === 'bag' || k === 'hat' || k === 'scarf' || k === 'tie') continue;
       const fm = it.formality ?? 2; fs.push(fm);
       if ((it.occasions || []).includes(occ)) { score += 2; occHit++; } else score -= 1.5;
       if (fm < lo) score -= (lo - fm) * 2.5; else if (fm > hi) score -= (fm - hi) * 2.5;
@@ -50,6 +50,14 @@
     score -= sd * 2;
     if (occHit >= fs.length - 1) reasons.push(`單品風格都適合「${G.OCCASIONS[occ]}」`);
     if (occ === 'sport' && o.shoes && tplOf(o.shoes).shoe !== 'sneaker') { score -= 8; warns.push('運動建議穿休閒鞋'); }
+    // 依性別的穿搭習慣
+    if (ctx.figure === 'male') {
+      if (['interview', 'formal'].includes(occ) && o.top && tplOf(o.top).neck === 'collar' && tplOf(o.top).placket && !tplOf(o.top).shortPlacket) { score += 3; reasons.push('襯衫打底，正式場合最穩妥'); }
+      if (['interview', 'formal'].includes(occ) && o.outer && tplOf(o.outer).style === 'lapel') score += 2;
+    } else if (ctx.figure === 'female') {
+      if (occ === 'date' && o.dress) { score += 2.5; reasons.push('約會穿洋裝，柔和有氛圍'); }
+      if (occ === 'interview' && o.bottom && tplOf(o.bottom).kind === 'skirt' && tplOf(o.bottom).hemY < 520) { score -= 4; warns.push('面試不建議穿太短的裙子'); }
+    }
     // 3) 配色
     const visible = ['top', 'bottom', 'dress', 'outer', 'scarf'].filter(k => o[k]).map(k => o[k].color);
     const h = C.harmony(visible);
@@ -57,6 +65,11 @@
     const patterned = list.filter(it => it.pattern && !['solid', 'denim', 'knit'].includes(it.pattern)).length;
     if (patterned > 1) { score -= 6; warns.push('兩件以上花紋單品，容易打架'); }
     else if (patterned === 1) score += 1;
+    // 短褲、短裙在低溫時不建議
+    const lowerT = o.bottom && tplOf(o.bottom);
+    if (lowerT && ((lowerT.kind === 'pants' && (lowerT.len ?? 1) < 0.5) || (lowerT.kind === 'skirt' && lowerT.hemY < 520))) {
+      if (ctx.temp < 22) { score -= (22 - ctx.temp) * 1.5 + 6; warns.push('氣溫偏低，不建議穿短褲 / 短裙'); }
+    }
     // 4) 天候
     if (ctx.rain) {
       if (o.shoes && tplOf(o.shoes).noRain) { score -= 7; warns.push('下雨天不建議穿這雙鞋'); }
@@ -81,8 +94,13 @@
    * 產生推薦穿搭
    * ctx: { temp, rain, occasion, count, seed, must (必含衣物 id) }
    */
+  /** 依性別篩選適合的款式（可在設定中關閉） */
+  function forFigure(items, ctx) {
+    if (!ctx.figure || ctx.genderFilter === false) return items;
+    return items.filter(it => G.suits(it, ctx.figure) || it.id === ctx.must);
+  }
   function suggest(allItems, ctx) {
-    const items = allItems.filter(it => it.status !== 'laundry' || it.id === ctx.must);
+    const items = forFigure(allItems, ctx).filter(it => it.status !== 'laundry' || it.id === ctx.must);
     const g = group(items);
     const R = rng(ctx.seed || 7);
     const bases = [];
@@ -117,9 +135,16 @@
         if (sc) { o.scarf = sc; r.reasons.push('低溫加圍巾保暖'); }
       }
       if (ctx.temp < 12 && g.hat.length && ctx.occasion !== 'interview' && ctx.occasion !== 'formal') { const ht = g.hat.find(x => tplOf(x).acc === 'beanie') || g.hat[0]; o.hat = ht; }
+      if (g.tie.length && o.top && tplOf(o.top).neck === 'collar' && !tplOf(o.top).shortPlacket && (['interview', 'formal'].includes(ctx.occasion) || (ctx.occasion === 'work' && o.outer && tplOf(o.outer).style === 'lapel'))) {
+        const others = ['top', 'bottom', 'outer'].filter(k => o[k]).map(k => o[k].color);
+        o.tie = pick(g.tie, t => C.harmony([...others, t.color]).score - (R() * 2));
+        r.reasons.push('正式場合繫上領帶，更顯得體');
+      }
       if (g.bag.length && ctx.occasion !== 'sport') {
         const fm = G.OCCASION_FORMALITY[ctx.occasion || 'casual'];
-        o.bag = pick(g.bag, x => -Math.abs((x.formality ?? 2) - (fm[0] + fm[1]) / 2));
+        const mid = (fm[0] + fm[1]) / 2;
+        const bag = pick(g.bag, x => -Math.abs((x.formality ?? 2) - mid));
+        if (bag && Math.abs((bag.formality ?? 2) - mid) <= 2) o.bag = bag;   // 太休閒的包（如後背包配西裝）就不搭
       }
       if (ctx.must) { const mi = items.find(x => x.id === ctx.must); if (mi) o[G.slotOf(mi)] = mi; }
       return r;
@@ -151,7 +176,7 @@
 
   /** 旅行打包：選出可互相搭配的膠囊衣櫥，並排好每日穿搭 */
   function packing(allItems, p) {
-    const items = allItems.slice();
+    const items = forFigure(allItems, p);
     const g = group(items);
     const avg = (p.tmin + p.tmax) / 2, days = Math.max(1, p.days | 0);
     const occs = p.occasions && p.occasions.length ? p.occasions : ['casual'];
@@ -169,7 +194,7 @@
     };
     const nTop = days <= 2 ? 2 : days <= 4 ? 3 : days <= 7 ? 4 : 5;
     const nBot = days <= 2 ? 1 : days <= 5 ? 2 : 3;
-    const chosen = { top: [], bottom: [], dress: [], outer: [], shoes: [], scarf: [], bag: [] };
+    const chosen = { top: [], bottom: [], dress: [], outer: [], shoes: [], scarf: [], tie: [], bag: [] };
     const pairScore = (it, others) => others.reduce((a, o) => a + C.harmony([it.color, o.color]).score, 0);
     const greedy = (slot, count, partners) => {
       const pool = g[slot].filter(x => !chosen[slot].includes(x));
@@ -182,10 +207,11 @@
     greedy('bottom', 1, () => []);
     greedy('top', nTop, () => chosen.bottom);
     greedy('bottom', nBot - 1, () => chosen.top);
-    if (days >= 3 && occs.some(o => ['date', 'formal'].includes(o))) greedy('dress', 1, () => []);
+    if (days >= 3 && occs.some(o => ['date', 'formal'].includes(o)) && p.figure !== 'male') greedy('dress', 1, () => []);
     if (p.tmin < 21) greedy('outer', p.tmin < 10 && days > 3 ? 2 : 1, () => [...chosen.top, ...chosen.bottom]);
     greedy('shoes', occs.some(o => ['formal', 'interview', 'work'].includes(o)) && days > 1 ? 2 : 1, () => chosen.bottom);
     if (p.tmin < 12) greedy('scarf', 1, () => chosen.outer);
+    if (occs.some(o => ['formal', 'interview'].includes(o))) greedy('tie', 1, () => chosen.top);
     greedy('bag', 1, () => []);
     const capsule = Object.values(chosen).flat().filter(Boolean);
     // 每日穿搭
@@ -198,7 +224,7 @@
       const occ = occs[d % occs.length];
       const recent = plan.slice(-2).flatMap(x => Object.values(x.outfit));
       const fake = capsule.map(it => recent.includes(it.id) ? Object.assign({}, it, { lastWorn: Store.daysAgo(1) }) : Object.assign({}, it, { lastWorn: Store.daysAgo(10) }));
-      const r = suggest(fake, { temp, rain: p.rain, occasion: occ, count: 1, seed: d * 31 + 3 })[0];
+      const r = suggest(fake, { temp, rain: p.rain, occasion: occ, count: 1, seed: d * 31 + 3, figure: p.figure, genderFilter: p.genderFilter })[0];
       if (r) plan.push({ day: d + 1, occasion: occ, outfit: r.outfit });
     }
     return { capsule, plan, combos };

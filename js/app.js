@@ -84,6 +84,23 @@
     },
     thumb(it) { return AV.thumb(it, this.S.body); },
     avatar(outfit, opts) { return AV.render(this.S.body, outfit || {}, this.map(), opts); },
+    fig() { return { figure: this.S.body.figure, genderFilter: this.S.settings.genderFilter !== false }; },
+    /** 人偶外觀選項（試衣間與首次設定共用） */
+    appearanceHTML(b, act, inp) {
+      const chips = (k, opts) => `<div class="chips">${Object.entries(opts).map(([v, n]) => `<button class="chip ${(b[k] || '') === v ? 'on' : ''}" data-action="${act}" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;
+      const sws = (k, list) => `<div class="swatches">${list.map(c => `<button class="sw ${b[k] === c ? 'on' : ''}" style="background:${c}" data-action="${act}" data-k="${k}" data-v="${c}" aria-label="${k}"></button>`).join('')}<input type="color" value="${b[k]}" data-input="${inp}" data-k="${k}" title="自訂"></div>`;
+      const male = b.figure === 'male';
+      const groups = Object.entries(AV.HAIR_GROUPS).map(([g, list]) => `<div class="hair-group"><span class="tiny">${g}</span><div class="chips">${list.map(v => `<button class="chip ${b.hair === v ? 'on' : ''}" data-action="${act}" data-k="hair" data-v="${v}">${AV.HAIR_STYLES[v]}</button>`).join('')}</div></div>`).join('');
+      return `<div class="section-title">膚色</div>${sws('skin', AV.SKINS)}
+        <div class="section-title">髮型</div>${groups}
+        <div class="section-title">髮色</div>${sws('hairColor', AV.HAIR_COLORS)}
+        <div class="section-title">臉型</div>${chips('faceShape', AV.FACE_SHAPES)}
+        <div class="section-title">眼型</div>${chips('eyeShape', AV.EYE_SHAPES)}
+        <div class="section-title">唇色</div>${chips('lips', AV.LIPS)}
+        ${male ? `<div class="section-title">鬍子</div>${chips('beard', AV.BEARDS)}` : ''}
+        <div class="section-title">眼鏡</div>${chips('glasses', AV.GLASSES)}
+        <div class="section-title">五官風格</div>${chips('face', { real: '寫實五官', mannequin: '人台（無五官）' })}`;
+    },
     ctxTemp() { return this.ui.manualTemp ?? (this.ui.weather ? this.ui.weather.feels : 22); },
     ctxRain() { return this.ui.manualTemp != null ? this.ui.rain : (this.ui.weather ? this.ui.weather.rain : this.ui.rain); },
 
@@ -165,8 +182,10 @@
       const ui = this.ui, S = this.S, b = S.body;
       if (ui.fitTab === 'items') {
         const cats = [['all', '全部'], ...Object.entries(G.CATEGORIES)];
-        const list = S.items.filter(i => ui.fitCat === 'all' || i.cat === ui.fitCat);
-        return `<div class="chips" style="margin-bottom:12px">${cats.map(([k, n]) => `<button class="chip ${ui.fitCat === k ? 'on' : ''}" data-action="fit-cat" data-cat="${k}">${n}</button>`).join('')}</div>
+        const hidden = ui.showAllStyles ? 0 : S.items.filter(i => !G.suits(i, b.figure)).length;
+        const list = S.items.filter(i => (ui.fitCat === 'all' || i.cat === ui.fitCat) && (ui.showAllStyles || G.suits(i, b.figure)));
+        return `<div class="chips" style="margin-bottom:10px">${cats.map(([k, n]) => `<button class="chip ${ui.fitCat === k ? 'on' : ''}" data-action="fit-cat" data-cat="${k}">${n}</button>`).join('')}</div>
+          <label class="check small" style="margin-bottom:12px"><span class="toggle"><input type="checkbox" ${ui.showAllStyles ? 'checked' : ''} data-input="show-all-styles"><span></span></span> 顯示所有款式${hidden ? `<span class="tiny">（已依${b.figure === 'male' ? '男性' : '女性'}身形隱藏 ${hidden} 件）</span>` : ''}</label>
           <div class="item-grid">${list.map(it => `<button class="item ${Object.values(S.current).includes(it.id) ? 'on' : ''} ${it.status === 'laundry' ? 'dim' : ''}" data-action="wear" data-id="${it.id}" title="${esc(it.name)}">
             <div class="th">${this.thumb(it)}</div><span class="wear-mark">✓</span>${it.status === 'laundry' ? '<span class="flag tag laundry">待洗</span>' : ''}
             <div class="meta"><div class="nm">${esc(it.name)}</div><span class="dot" style="background:${it.color}"></span> <span class="tiny">${esc(G.T[it.type] ? G.T[it.type].name : '')}</span></div></button>`).join('')}
@@ -180,10 +199,7 @@
           <div class="section-title">身形</div>
           <div class="chips" style="margin-bottom:12px">${[['female', '女性'], ['male', '男性']].map(([k, n]) => `<button class="chip ${b.figure === k ? 'on' : ''}" data-action="body-set" data-k="figure" data-v="${k}">${n}</button>`).join('')}</div>
           ${sl('height', '身高', 145, 195, 1, v => v + 'cm')}${sl('shoulder', '肩寬', 0, 1, 0.01, cm('shoulder'))}${sl('bust', '胸圍', 0, 1, 0.01, cm('bust'))}${sl('waist', '腰圍', 0, 1, 0.01, cm('waist'))}${sl('hip', '臀圍', 0, 1, 0.01, cm('hip'))}
-          <div class="section-title">膚色</div><div class="swatches">${AV.SKINS.map(c => `<button class="sw ${b.skin === c ? 'on' : ''}" style="background:${c}" data-action="body-set" data-k="skin" data-v="${c}" aria-label="膚色"></button>`).join('')}<input type="color" value="${b.skin}" data-input="body-color" data-k="skin" title="自訂膚色"></div>
-          <div class="section-title">髮型</div><div class="chips">${Object.entries(AV.HAIR_STYLES).map(([k, n]) => `<button class="chip ${b.hair === k ? 'on' : ''}" data-action="body-set" data-k="hair" data-v="${k}">${n}</button>`).join('')}</div>
-          <div class="section-title">髮色</div><div class="swatches">${AV.HAIR_COLORS.map(c => `<button class="sw ${b.hairColor === c ? 'on' : ''}" style="background:${c}" data-action="body-set" data-k="hairColor" data-v="${c}" aria-label="髮色"></button>`).join('')}<input type="color" value="${b.hairColor}" data-input="body-color" data-k="hairColor" title="自訂髮色"></div>
-          <div class="section-title">臉部</div><div class="chips">${[['real', '寫實五官'], ['mannequin', '人台（無五官）']].map(([k, n]) => `<button class="chip ${b.face === k ? 'on' : ''}" data-action="body-set" data-k="face" data-v="${k}">${n}</button>`).join('')}</div>
+          ${this.appearanceHTML(b, 'body-set', 'body-color')}
           <p class="tiny" style="margin-top:16px">小提示：輸入接近自己的身形比例，試穿效果與推薦會更貼近真實。</p>`;
       }
       // 微調：原圖疊加的照片衣物
@@ -224,7 +240,7 @@
         <div class="body">
           <div class="nm">${esc(it.name)}</div>
           <div class="row" style="gap:6px"><span class="dot" style="background:${it.color}"></span><span class="small muted">${C.nameOf(it.color)} · ${esc((G.T[it.type] || {}).name || '')}</span></div>
-          <div class="row" style="gap:5px">${it.status === 'laundry' ? '<span class="tag laundry">洗衣籃</span>' : ''}${it.image ? '<span class="tag">📷 照片</span>' : ''}<span class="tag">穿過 ${it.wearCount} 次</span>${ds >= 60 ? '<span class="tag warn">閒置</span>' : ''}</div>
+          <div class="row" style="gap:5px">${it.status === 'laundry' ? '<span class="tag laundry">洗衣籃</span>' : ''}${it.image ? '<span class="tag">📷 照片</span>' : ''}${G.genderOf(it) !== 'unisex' ? `<span class="tag">${G.GENDERS[G.genderOf(it)]}</span>` : ''}<span class="tag">穿過 ${it.wearCount} 次</span>${ds >= 60 ? '<span class="tag warn">閒置</span>' : ''}</div>
           ${cpw ? `<div class="tiny">每次穿著成本 ${money(cpw)}</div>` : ''}
           <div class="acts"><button class="btn sm" data-action="try-item" data-id="${it.id}">試穿</button><button class="btn sm ghost" data-action="edit-item" data-id="${it.id}">編輯</button><button class="btn sm ghost" data-action="laundry" data-id="${it.id}" title="${it.status === 'laundry' ? '洗好了' : '放入洗衣籃'}">${it.status === 'laundry' ? '✓ 洗好' : '🧺'}</button></div>
         </div></div>`;
@@ -259,7 +275,8 @@
             <div class="field"><label>名稱</label><input type="text" value="${esc(d.name)}" placeholder="例如：白色牛津襯衫" data-input="ed" data-k="name"></div>
             <div class="field"><label>分類</label><select data-input="ed-cat">${Object.entries(G.CATEGORIES).map(([k, n]) => `<option value="${k}" ${d.cat === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
           </div>
-          <div class="field"><label>版型</label><div class="chips">${tpls.map(t => `<button class="chip ${d.type === t.key ? 'on' : ''}" data-action="ed-type" data-v="${t.key}">${t.name}</button>`).join('')}</div></div>
+          <div class="field"><label>版型</label><div class="chips">${tpls.map(t => `<button class="chip ${d.type === t.key ? 'on' : ''}" data-action="ed-type" data-v="${t.key}">${t.name}${t.g === 'women' ? '<span class="tiny"> ♀</span>' : t.g === 'men' ? '<span class="tiny"> ♂</span>' : ''}</button>`).join('')}</div></div>
+          <div class="field"><label>適用</label><div class="chips">${Object.entries(G.GENDERS).map(([k, n]) => `<button class="chip ${G.genderOf(d) === k ? 'on' : ''}" data-action="ed-set" data-k="gender" data-v="${k}">${n}</button>`).join('')}</div><span class="tiny">穿搭推薦會依你的身形挑選「中性」與對應性別的款式。</span></div>
           <div class="field"><label>顏色</label><div class="row"><input type="color" value="${d.color}" data-input="ed-color"><div class="swatches">${C.NAMED.map(([n, c]) => `<button class="sw ${d.color === c ? 'on' : ''}" style="background:${c};width:22px;height:22px" title="${n}" data-action="ed-color" data-v="${c}"></button>`).join('')}</div></div></div>
           <div class="field"><label>花紋</label><div class="chips">${Object.entries(G.PATTERNS).map(([k, n]) => `<button class="chip ${d.pattern === k ? 'on' : ''}" data-action="ed-set" data-k="pattern" data-v="${k}">${n}</button>`).join('')}</div></div>
           <div class="grid2">
@@ -364,7 +381,7 @@
         <div class="stats-grid" style="margin-bottom:18px">${wcard}${occ}</div>${cards}${week}`;
     },
     makeSuggestions() {
-      this.ui.suggestions = R.suggest(this.S.items, { temp: this.ctxTemp(), rain: this.ctxRain(), occasion: this.ui.occasion, count: 3, seed: this.ui.seed, must: this.ui.must });
+      this.ui.suggestions = R.suggest(this.S.items, Object.assign({ temp: this.ctxTemp(), rain: this.ctxRain(), occasion: this.ui.occasion, count: 3, seed: this.ui.seed, must: this.ui.must }, this.fig()));
       this.ui.must = null;
     },
     makeWeek() {
@@ -376,7 +393,7 @@
       days.forEach((d, i) => {
         const dt = new Date(d.date), wd = dt.getDay();
         const occ = wd === 0 || wd === 6 ? 'casual' : 'work';
-        const r = R.suggest(items, { temp: d.tmax * 0.6 + d.tmin * 0.4, rain: d.rain >= 50, occasion: occ, count: 1, seed: i * 17 + this.ui.seed })[0];
+        const r = R.suggest(items, Object.assign({ temp: d.tmax * 0.6 + d.tmin * 0.4, rain: d.rain >= 50, occasion: occ, count: 1, seed: i * 17 + this.ui.seed }, this.fig()))[0];
         if (r) Object.entries(r.outfit).forEach(([k, id]) => { const it = items.find(x => x.id === id); if (it && k !== 'tucked') it.lastWorn = today(); });
         out.push({ label: i === 0 ? '今天' : `${dt.getMonth() + 1}/${dt.getDate()} 週${'日一二三四五六'[wd]}`, icon: d.icon, tmin: d.tmin, tmax: d.tmax, occ, outfit: r && r.outfit });
         // 兩天前穿過的衣物恢復可用
@@ -542,11 +559,12 @@
           <div class="card pad"><h3>資料備份</h3><p class="small muted">所有衣物、照片與紀錄都只存在這台電腦的瀏覽器中（${Store.mode === 'idb' ? 'IndexedDB' : 'localStorage'}，目前約 ${(size / 1024 / 1024).toFixed(2)} MB）。換電腦或清除瀏覽器資料前，請先匯出備份。</p>
             <div class="row"><button class="btn primary" data-action="export">${icon('dl')}匯出備份（JSON）</button><button class="btn" data-action="import">匯入備份</button></div></div>
           <div class="card pad"><h3>重新開始</h3><p class="small muted">${S.sample ? '目前使用的是範例衣櫥。' : ''}清空後即可從零開始建立自己的衣櫥；人偶外觀設定會保留。</p>
-            <div class="row"><button class="btn danger" data-action="reset-empty">清空衣櫥，從零開始</button><button class="btn ghost" data-action="reset-sample">還原範例衣櫥</button></div></div>
+            <div class="row"><button class="btn danger" data-action="reset-empty">清空衣櫥，從零開始</button><button class="btn ghost" data-action="reset-sample">還原${S.body.figure === 'male' ? '男' : '女'}生範例衣櫥</button></div></div>
           <div class="card pad"><h3>個人資料與身形</h3><p class="small muted">${S.profile && S.profile.name ? `暱稱：${esc(S.profile.name)}<br>` : ''}${S.body.figure === 'male' ? '男性' : '女性'} · ${S.body.height} cm · 肩 ${this.toCm(S.body, 'shoulder')} / 胸 ${this.toCm(S.body, 'bust')} / 腰 ${this.toCm(S.body, 'waist')} / 臀 ${this.toCm(S.body, 'hip')} cm</p>
             <div class="row"><button class="btn" data-action="edit-body">📏 重新填寫身形資料</button><button class="btn ghost" data-action="rerun-onb">重新執行首次設定</button></div></div>
           <div class="card pad"><h3>偏好</h3>
-            <label class="check" style="margin:8px 0"><span class="toggle"><input type="checkbox" ${S.settings.autoLaundry ? 'checked' : ''} data-input="auto-laundry"><span></span></span> 記錄穿搭後自動放入洗衣籃</label>
+            <label class="check" style="margin:8px 0"><span class="toggle"><input type="checkbox" ${S.settings.autoLaundry ? 'checked' : ''} data-input="auto-laundry"><span></span></span> 記錄穿搭後自動放入洗衣籃</label><br>
+            <label class="check" style="margin:8px 0"><span class="toggle"><input type="checkbox" ${S.settings.genderFilter !== false ? 'checked' : ''} data-input="gender-filter"><span></span></span> 穿搭推薦依性別挑選款式（${S.body.figure === 'male' ? '不推薦裙裝、洋裝、高跟鞋等女裝' : '不推薦領帶等男裝'}）</label>
             <div class="field" style="margin-top:12px"><label>預設天氣城市</label><select data-input="city">${Object.entries(W.CITIES).map(([k, v]) => `<option value="${k}" ${S.settings.city === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div></div>
           <div class="card pad"><h3>關於 AVERA</h3><p class="small muted">AVERA 電子衣櫥 v1.0 — 純前端網頁應用，無需安裝、不需伺服器、資料不會上傳。<br>天氣資料來源：Open-Meteo（免金鑰開放 API）。<br>功能：寫實參數化人偶試穿、照片去背匯入、天氣 × 場合 × 配色推薦、一週穿搭規劃、穿搭日記、每次穿著成本分析、旅行膠囊衣櫥、購前重複檢查。</p></div>
         </div>`;
@@ -604,11 +622,21 @@
       unwear(el) { this.wear(el.dataset.id); this.save(); this.refreshStage(); },
       'fit-tab'(el) { this.ui.fitTab = el.dataset.tab; this.render(); },
       'fit-cat'(el) { this.ui.fitCat = el.dataset.cat; $('#fitPanel').innerHTML = this.fitPanel(); },
-      'body-set'(el) { this.S.body[el.dataset.k] = el.dataset.v; this.save(); $('#fitPanel').innerHTML = this.fitPanel(); this.refreshStage(); },
+      'body-set'(el) {
+        const b = this.S.body, k = el.dataset.k, v = el.dataset.v;
+        if (k === 'figure' && b.figure !== v) {
+          Object.assign(b, AV.FIGURE_DEFAULTS[v]);
+          if (v === 'male' && b.height < 165) b.height = 173; if (v === 'female' && b.height > 176) b.height = 162;
+          const cur = this.S.current, map = this.map();
+          for (const [slot, id] of Object.entries(cur)) if (map[id] && !G.suits(map[id], v)) delete cur[slot];
+          if (this.S.sample && this.S.sampleFigure !== v) this.toast(`可到「設定與備份」換成${v === 'male' ? '男' : '女'}生範例衣櫥`);
+        }
+        b[k] = v; if (k === 'figure') this.ui.suggestions = null; this.save(); $('#fitPanel').innerHTML = this.fitPanel(); this.refreshStage();
+      },
       'toggle-tuck'() { this.S.current.tucked = !this.S.current.tucked; this.save(); this.refreshStage(); },
       'clear-outfit'() { this.S.current = {}; this.save(); this.refreshStage(); },
       'random-outfit'() {
-        const r = R.suggest(this.S.items, { temp: this.ctxTemp(), rain: this.ctxRain(), occasion: this.ui.occasion, count: 5, seed: Date.now() % 100000 });
+        const r = R.suggest(this.S.items, Object.assign({ temp: this.ctxTemp(), rain: this.ctxRain(), occasion: this.ui.occasion, count: 5, seed: Date.now() % 100000 }, this.fig()));
         if (!r.length) return this.toast('衣物不足，無法搭配');
         this.S.current = JSON.parse(JSON.stringify(r[Math.floor(Math.random() * r.length)].outfit));
         this.save(); this.refreshStage(); this.toast(`已依 ${Math.round(this.ctxTemp())}°C、${G.OCCASIONS[this.ui.occasion]} 搭配一套`);
@@ -646,7 +674,7 @@
       'ed-set'(el) { this.editor.draft[el.dataset.k] = el.dataset.v; this.renderEditor(); },
       'ed-type'(el) {
         const d = this.editor.draft, t = G.T[el.dataset.v];
-        Object.assign(d, { type: el.dataset.v, warmth: t.warmth, formality: t.formality, occasions: t.occ.slice(), slot: t.slot });
+        Object.assign(d, { type: el.dataset.v, warmth: t.warmth, formality: t.formality, occasions: t.occ.slice(), slot: t.slot, gender: t.g || 'unisex' });
         this.autoName(); this.renderEditor();
       },
       'ed-color'(el) { this.editor.draft.color = el.dataset.v; this.editor.colorTouched = true; this.autoName(); this.renderEditor(); },
@@ -717,7 +745,7 @@
         catch (e) { this.toast('無法取得預報，請手動輸入溫度'); }
         this.render();
       },
-      'tr-go'() { this.ui.travelResult = R.packing(this.S.items, this.ui.travel); this.ui.packed = {}; this.render(); },
+      'tr-go'() { this.ui.travelResult = R.packing(this.S.items, Object.assign({}, this.ui.travel, this.fig())); this.ui.packed = {}; this.render(); },
       pack(el) { this.ui.packed[el.dataset.id] = !this.ui.packed[el.dataset.id]; el.classList.toggle('done'); },
       // 購物
       'shop-photo'() { this.pickFile(f => this.shopPhoto(f)); },
@@ -727,7 +755,7 @@
         const cand = this.shopItem();
         const r = R.shoppingCheck(this.S.items, cand);
         const pool = this.S.items.concat([cand]);
-        const best = R.suggest(pool, { temp: this.ctxTemp(), rain: false, occasion: (cand.occasions || ['casual'])[0], count: 1, must: cand.id, seed: 3 })[0];
+        const best = R.suggest(pool, Object.assign({ temp: this.ctxTemp(), rain: false, occasion: (cand.occasions || ['casual'])[0], count: 1, must: cand.id, seed: 3 }, this.fig()))[0];
         const outfit = best ? best.outfit : { [G.slotOf(cand)]: cand.id };
         const map = Object.assign(this.map(), { [cand.id]: cand });
         r.preview = AV.render(this.S.body, outfit, map);
@@ -785,7 +813,7 @@
       'closet-sort'(el) { this.ui.closetSort = el.value; this.render(); },
       'ed-cat'(el) {
         const d = this.editor.draft; d.cat = el.value; const t = G.templatesOf(d.cat)[0];
-        Object.assign(d, { type: t.key, warmth: t.warmth, formality: t.formality, occasions: t.occ.slice(), slot: t.slot });
+        Object.assign(d, { type: t.key, warmth: t.warmth, formality: t.formality, occasions: t.occ.slice(), slot: t.slot, gender: t.g || 'unisex' });
         this.autoName(); this.renderEditor();
       },
       'ed-arr'(el) { const d = this.editor.draft, a = d[el.dataset.k] = d[el.dataset.k] || []; const i = a.indexOf(el.dataset.v); if (el.checked && i < 0) a.push(el.dataset.v); if (!el.checked && i >= 0) a.splice(i, 1); },
@@ -794,6 +822,8 @@
       ed(el) { if (el.dataset.k === 'name') return; },
       city(el) { this.S.settings.city = el.value; this.save(); this.ui.manualTemp = null; this.loadWeather().then(() => { this.makeSuggestions(); if (this.page === 'suggest') this.render(); }); },
       rain(el) { this.ui.rain = el.checked; if (this.ui.manualTemp == null) this.ui.manualTemp = Math.round(this.ctxTemp()); this.makeSuggestions(); this.render(); },
+      'gender-filter'(el) { this.S.settings.genderFilter = el.checked; this.ui.suggestions = null; this.save(); this.render(); },
+      'show-all-styles'(el) { this.ui.showAllStyles = el.checked; $('#fitPanel').innerHTML = this.fitPanel(); },
       'auto-laundry'(el) { this.S.settings.autoLaundry = el.checked; this.save(); this.toast(el.checked ? '已開啟自動洗衣籃' : '已關閉自動洗衣籃'); },
       tr(el) { this.ui.travel[el.dataset.k] = el.value; },
       'tr-rain'(el) { this.ui.travel.rain = el.checked; },

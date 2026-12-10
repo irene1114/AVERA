@@ -64,11 +64,17 @@
   // ───────────────────────── 身體模型 ─────────────────────────
   const DEFAULT_BODY = {
     figure: 'female', height: 163, shoulder: 0.5, bust: 0.5, waist: 0.45, hip: 0.5,
-    skin: '#efc9ad', hair: 'long', hairColor: '#3b2a20', face: 'real', eyeColor: '#4a3426'
+    skin: '#efc9ad', hair: 'long', hairColor: '#3b2a20', face: 'real', eyeColor: '#4a3426',
+    faceShape: 'oval', eyeShape: 'almond', glasses: 'none', beard: 'none', lips: 'natural'
+  };
+  /** 切換性別時套用的預設外觀 */
+  const FIGURE_DEFAULTS = {
+    female: { hair: 'long', faceShape: 'oval', eyeShape: 'almond', beard: 'none', lips: 'rose' },
+    male: { hair: 'short', faceShape: 'square', eyeShape: 'mono', lips: 'natural' }
   };
   const SKINS = ['#f7dfcc', '#efc9ad', '#e3b48f', '#cc9268', '#a8704b', '#7a4d31', '#58351f'];
   const HAIR_COLORS = ['#1d1714', '#3b2a20', '#6a4a33', '#a07850', '#d6b685', '#9a9a9a', '#7b2f2f', '#b9a7c9'];
-  const HAIR_STYLES = { long: '長直髮', wavy: '大波浪', bob: '鮑伯頭', ponytail: '馬尾', bun: '丸子頭', short: '短髮', medium: '中長層次' };
+  const HAIR_STYLES = { long: '中分長直髮', bangs: '齊瀏海長髮', wavy: '大波浪', medium: '中長層次', bob: '鮑伯頭', pixie: '精靈短髮', short: '韓系短髮', sidepart: '旁分油頭', buzz: '平頭', curly: '捲髮', ponytail: '高馬尾', bun: '丸子頭' };
 
   function buildBody(p) {
     const male = p.figure === 'male';
@@ -228,6 +234,7 @@
     const neck = [[CX + nk - 1, 112], [CX + nk, 150], [CX + nk + 3, 160], [CX - nk - 3, 160], [CX - nk, 150], [CX - nk + 1, 112]];
     s += part(smooth(neck), skin, P);
     s += `<path d="M${CX - nk} 132 Q${CX} 146 ${CX + nk} 132 L${CX + nk} 120 L${CX - nk} 120Z" fill="#000" opacity=".12"/>`;
+    if (b.male) s += line(`M${CX - 3} 141 Q${CX} 145 ${CX + 3} 141`, dark, 1.1, 0.3) + line(`M${CX - nk + 4} 150 L${CX - 6} 156 M${CX + nk - 4} 150 L${CX + 6} 156`, dark, 1, 0.18);
     // 上半身
     const torso = [[nk + 1, 150], [nk + 17, 164], [b.sh - 10, 174], [b.sh, 186], [b.sh + 1, 202], [b.ch + 3, 232], [b.ch, 255], [b.ch - (b.male ? 2 : 5), 285], [b.wa, 330], [(b.wa + b.hi) / 2 + (b.male ? 0 : 3), 372], [b.hi, 410], [b.hi - 2, 420, true]];
     const td = smooth(mirrored(torso));
@@ -283,89 +290,213 @@
   }
 
   // ───────────────────────── 頭部與頭髮 ─────────────────────────
+  const FACE_SHAPES = { oval: '鵝蛋臉', round: '圓臉', square: '方臉', long: '長臉', heart: '瓜子臉' };
+  const EYE_SHAPES = { almond: '杏眼雙眼皮', round: '大圓眼', mono: '單眼皮', droopy: '下垂眼' };
+  const GLASSES = { none: '不戴', round: '圓框', square: '方框', thin: '細金屬框' };
+  const BEARDS = { none: '無', stubble: '鬍渣', mustache: '八字鬍', goatee: '山羊鬍', full: '落腮鬍' };
+  const LIPS = { natural: '自然', rose: '玫瑰', red: '正紅', nude: '裸色' };
+  const HAIR_GROUPS = { '長髮': ['long', 'bangs', 'wavy', 'medium'], '短髮': ['bob', 'pixie', 'short', 'sidepart', 'buzz', 'curly'], '綁髮': ['ponytail', 'bun'] };
+
+  function faceDims(b) {
+    const shape = b.p.faceShape || (b.male ? 'square' : 'oval');
+    const S = { oval: [37.5, 31, 16, 141], round: [39.5, 35.5, 20, 139], square: [38.5, 37, 25, 142], long: [35.5, 31, 17, 148], heart: [38.5, 28, 10, 142] }[shape] || [37.5, 31, 16, 141];
+    const m = b.male ? 1 : 0;
+    return { cheek: S[0] + m, jaw: S[1] + m * 1.5, chin: S[2] + m * 2, chinY: S[3] + m * 1.5 };
+  }
   function headPath(b) {
-    const jaw = b.male ? [[30, 36], [38, 64], [38.5, 92], [36, 118], [22, 136], [0, 143]] : [[29, 37], [37, 64], [37.5, 92], [31, 117], [16, 135], [0, 141]];
-    const pts = [[0, 30]];
-    for (const [x, y] of jaw) pts.push([x, y]);
-    const r = pts.map(([x, y]) => [CX + x, y]);
-    const l = pts.slice(1, -1).reverse().map(([x, y]) => [CX - x, y]);
-    return smooth([...r, ...l]);
+    const d = faceDims(b);
+    const r = [[0, 28], [28.5, 35], [36.5, 60], [d.cheek, 90], [d.jaw, 117], [d.chin, d.chinY - 6], [0, d.chinY]];
+    const pts = r.map(([x, y]) => [CX + x, y]);
+    for (let i = r.length - 2; i > 0; i--) pts.push([CX - r[i][0], r[i][1]]);
+    return smooth(pts);
   }
   function drawHead(b, P) {
-    const p = b.p, skin = p.skin, dark = C.shade(skin, -0.25);
+    const p = b.p, skin = p.skin, dark = C.shade(skin, -0.25), d = faceDims(b), male = b.male;
     let s = '';
-    for (const sd of [1, -1]) s += `<ellipse cx="${CX + sd * 37}" cy="93" rx="6.5" ry="12" fill="${C.shade(skin, -0.06)}"/>`;
+    for (const sd of [1, -1]) {
+      s += `<ellipse cx="${f(CX + sd * (d.cheek - 0.5))}" cy="93" rx="${male ? 7 : 6}" ry="${male ? 13 : 11.5}" fill="${C.shade(skin, -0.06)}"/>`;
+      s += line(`M${f(CX + sd * (d.cheek + 1))} 88 q${sd * 3} 5 0 11`, dark, 1, 0.35);
+    }
     const hd = headPath(b);
     s += `<path d="${hd}" fill="${skin}"/><path d="${hd}" fill="url(#${P}face)"/>`;
-    if (p.face === 'real') {
-      const hc = C.shade(p.hairColor, -0.1);
-      for (const sd of [1, -1]) {
-        const ex = CX + sd * 16;
-        // 眉毛
-        s += `<path d="M${CX + sd * 7} 73 Q${CX + sd * 17} 65.5 ${CX + sd * 28} 71" fill="none" stroke="${hc}" stroke-width="${b.male ? 3.6 : 2.6}" stroke-linecap="round" opacity=".85"/>`;
-        // 眼白、虹膜、瞳孔、反光、上眼瞼
-        s += `<path d="M${ex - 8.5} 85 Q${ex} 78.5 ${ex + 8.5} 85 Q${ex} 89.5 ${ex - 8.5} 85Z" fill="#fbf8f4"/>`;
-        s += `<circle cx="${ex}" cy="84.6" r="3.9" fill="${p.eyeColor || '#4a3426'}"/><circle cx="${ex}" cy="84.6" r="1.8" fill="#140c08"/><circle cx="${ex + 1.3}" cy="83.3" r="1" fill="#fff"/>`;
-        s += `<path d="M${ex - 9} 85 Q${ex} 77.5 ${ex + 9} 84.5" fill="none" stroke="#2a1d17" stroke-width="${b.male ? 1.5 : 1.9}" stroke-linecap="round"/>`;
-        s += line(`M${ex - 6} 90 Q${ex} 92 ${ex + 6} 90`, dark, 0.8, 0.35);
-        if (!b.male) s += line(`M${ex + sd * 8.5} 84 l${sd * 2.5} -2.2`, '#2a1d17', 1.1, 0.8);
-        if (!b.male) s += `<ellipse cx="${CX + sd * 22}" cy="104" rx="8" ry="5" fill="#e0707a" opacity=".12"/>`;
-      }
-      // 鼻子：以陰影表現
-      s += line(`M${CX - 3} 84 Q${CX - 5} 98 ${CX - 6} 106`, dark, 1.2, 0.22);
-      s += `<path d="M${CX - 8} 108 Q${CX - 5} 111 ${CX - 2} 109 M${CX + 2} 109 Q${CX + 5} 111 ${CX + 8} 108" fill="none" stroke="${dark}" stroke-width="1.2" opacity=".45" stroke-linecap="round"/>`;
-      s += `<ellipse cx="${CX}" cy="104" rx="3.5" ry="2.5" fill="#fff" opacity=".18"/>`;
-      // 嘴唇
-      const lip = C.mix(skin, b.male ? '#a15a55' : '#c2505c', b.male ? 0.3 : 0.5);
-      s += `<path d="M${CX - 11} 122 Q${CX - 5} 118 ${CX} 120 Q${CX + 5} 118 ${CX + 11} 122 Q${CX} 123.5 ${CX - 11} 122Z" fill="${C.shade(lip, -0.08)}"/>`;
-      s += `<path d="M${CX - 11} 122 Q${CX} 131 ${CX + 11} 122 Q${CX} 124 ${CX - 11} 122Z" fill="${lip}"/>`;
-      s += `<ellipse cx="${CX}" cy="125.5" rx="4" ry="1.3" fill="#fff" opacity=".22"/>`;
-    } else {
+    if (male) s += `<path d="M${f(CX - d.jaw + 2)} 118 Q${CX} ${d.chinY + 6} ${f(CX + d.jaw - 2)} 118 Q${CX} ${d.chinY - 2} ${f(CX - d.jaw + 2)} 118Z" fill="#000" opacity=".05"/>`;
+    if (p.face !== 'real') {
       s += line(`M${CX - 3} 86 Q${CX - 4} 100 ${CX - 4} 106`, dark, 1.4, 0.18);
-      s += `<ellipse cx="${CX}" cy="104" rx="5" ry="3" fill="#fff" opacity=".18"/>`;
+      return s + `<ellipse cx="${CX}" cy="104" rx="5" ry="3" fill="#fff" opacity=".18"/>`;
     }
+    const hc = C.shade(p.hairColor, -0.1);
+    const es = p.eyeShape || (male ? 'mono' : 'almond');
+    const E = { almond: [8.5, 6, 4.2, 3.9, true], round: [8.6, 7.2, 5.4, 4.4, true], mono: [8.8, 4.4, 3.4, 3.4, false], droopy: [8.6, 6, 4.4, 4, true] }[es];
+    let [ew, up, dn, ir, crease] = E;
+    if (male) { up *= 0.86; dn *= 0.9; ir *= 0.94; }
+    for (const sd of [1, -1]) {
+      const ex = CX + sd * 16, ey = 85;
+      const tilt = es === 'droopy' ? 1.8 : male ? 0 : -0.8;       // 外眼角高低
+      const ox = ex + sd * ew, ix = ex - sd * ew;                 // 外、內眼角
+      // 眉毛
+      if (male) {
+        s += `<path d="M${CX + sd * 6} 72.5 L${CX + sd * 16} 70.5 L${CX + sd * 28} 71.5 L${CX + sd * 28} 74.2 L${CX + sd * 16} 74.5 L${CX + sd * 6} 76.5Z" fill="${hc}" opacity=".88"/>`;
+      } else {
+        s += `<path d="M${CX + sd * 7} 74 Q${CX + sd * 17} 65.5 ${CX + sd * 28} 71.5" fill="none" stroke="${hc}" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>`;
+      }
+      const eye = `M${f(ix)} ${ey} Q${f(ex)} ${f(ey - 2 * up)} ${f(ox)} ${f(ey + tilt)} Q${f(ex)} ${f(ey + 2 * dn)} ${f(ix)} ${ey}Z`;
+      const cid = `${P}eye${sd > 0 ? 'r' : 'l'}`;
+      s += `<clipPath id="${cid}"><path d="${eye}"/></clipPath>`;
+      s += `<path d="${eye}" fill="#fbf8f4"/>`;
+      s += `<g clip-path="url(#${cid})"><circle cx="${ex}" cy="${f(ey - up * 0.15)}" r="${f(ir)}" fill="${p.eyeColor || '#4a3426'}"/><circle cx="${ex}" cy="${f(ey - up * 0.15)}" r="${f(ir * 0.48)}" fill="#140c08"/><circle cx="${f(ex + 1.3)}" cy="${f(ey - up * 0.15 - 1.3)}" r="1" fill="#fff"/><path d="M${f(ix)} ${f(ey - up)} L${f(ox)} ${f(ey - up)} L${f(ox)} ${f(ey - up * 0.45)} L${f(ix)} ${f(ey - up * 0.45)}Z" fill="#000" opacity=".12"/></g>`;
+      // 上眼線（單眼皮較粗）
+      s += `<path d="M${f(ix - sd * 0.5)} ${ey} Q${f(ex)} ${f(ey - 2 * up - 0.6)} ${f(ox + sd * 0.8)} ${f(ey + tilt - 0.4)}" fill="none" stroke="#2a1d17" stroke-width="${es === 'mono' ? 2.2 : male ? 1.5 : 1.8}" stroke-linecap="round"/>`;
+      if (crease) s += line(`M${f(ix + sd * 1.5)} ${f(ey - up - 1.2)} Q${f(ex)} ${f(ey - 2 * up - 3.2)} ${f(ox - sd * 0.5)} ${f(ey + tilt - 3.2)}`, dark, 0.9, 0.55);
+      s += line(`M${f(ix + sd * 2)} ${f(ey + dn + 1.5)} Q${f(ex)} ${f(ey + dn + 3)} ${f(ox - sd * 2)} ${f(ey + dn + 1)}`, dark, 0.7, 0.28);
+      if (!male) {
+        // 睫毛與眼尾
+        for (const k of [0.35, 0.65, 0.92]) {
+          const lx = lerp(ex, ox, k), ly = ey - up * (1.05 - k * 0.6) + tilt * k;
+          s += line(`M${f(lx)} ${f(ly)} l${f(sd * 1.6)} -2.4`, '#2a1d17', 0.9, 0.85);
+        }
+        s += line(`M${f(ox)} ${f(ey + tilt - 0.4)} l${f(sd * 2.6)} -2`, '#2a1d17', 1.2, 0.85);
+        s += `<ellipse cx="${CX + sd * 22}" cy="105" rx="8.5" ry="5" fill="#e0707a" opacity=".13"/>`;
+      }
+    }
+    // 鼻子
+    if (male) {
+      s += line(`M${CX - 4} 80 Q${CX - 6} 96 ${CX - 7} 106`, dark, 1.4, 0.28) + line(`M${CX + 4} 84 Q${CX + 5} 96 ${CX + 6} 104`, dark, 1, 0.14);
+      s += `<path d="M${CX - 10} 108 Q${CX - 7} 113 ${CX - 3} 110 M${CX + 3} 110 Q${CX + 7} 113 ${CX + 10} 108" fill="none" stroke="${dark}" stroke-width="1.5" opacity=".5" stroke-linecap="round"/>`;
+      s += `<ellipse cx="${CX}" cy="105" rx="4.5" ry="3" fill="#fff" opacity=".16"/>`;
+    } else {
+      s += line(`M${CX - 3} 85 Q${CX - 5} 98 ${CX - 5.5} 105`, dark, 1.1, 0.2);
+      s += `<path d="M${CX - 7} 108 Q${CX - 4.5} 110.5 ${CX - 2} 109 M${CX + 2} 109 Q${CX + 4.5} 110.5 ${CX + 7} 108" fill="none" stroke="${dark}" stroke-width="1.1" opacity=".42" stroke-linecap="round"/>`;
+      s += `<ellipse cx="${CX}" cy="104" rx="3.2" ry="2.3" fill="#fff" opacity=".2"/>`;
+    }
+    // 嘴唇
+    const lipTone = { natural: male ? '#a15a55' : '#c2606a', rose: '#c24d6a', red: '#b3202e', nude: '#b97c6c' }[p.lips || 'natural'];
+    const lip = C.mix(skin, lipTone, male && (!p.lips || p.lips === 'natural') ? 0.28 : 0.55);
+    const lw = male ? 12 : 11, uh = male ? 2.6 : 3.6, lh = male ? 4.5 : 6.5;
+    s += `<path d="M${CX - lw} 122 Q${CX - 5} ${122 - uh} ${CX} ${122 - uh * 0.55} Q${CX + 5} ${122 - uh} ${CX + lw} 122 Q${CX} 123.4 ${CX - lw} 122Z" fill="${C.shade(lip, -0.1)}"/>`;
+    s += `<path d="M${CX - lw} 122 Q${CX} ${122 + lh * 1.5} ${CX + lw} 122 Q${CX} 124 ${CX - lw} 122Z" fill="${lip}"/>`;
+    s += line(`M${CX - lw} 122 Q${CX} 123.6 ${CX + lw} 122`, C.shade(lip, -0.4), 0.8, 0.6);
+    if (!male) s += `<ellipse cx="${CX}" cy="126" rx="4" ry="1.3" fill="#fff" opacity=".28"/>`;
+    s += drawBeard(b, d);
+    s += drawGlasses(b, d);
     return s;
   }
-  function drawHair(b, P, layer) {
-    const p = b.p, col = p.hairColor, style = p.hair;
-    const fill = (d) => `<path d="${d}" fill="${col}"/><path d="${d}" fill="url(#${P}hairg)"/>`;
-    const strands = (arr) => arr.map(d => line(d, C.shade(col, 0.25), 1, 0.25)).join('');
+  function drawBeard(b, d) {
+    const kind = b.p.beard || 'none'; if (kind === 'none') return '';
+    const col = b.p.hairColor;
     let s = '';
-    if (layer === 'back') {
-      if (style === 'long' || style === 'wavy') {
-        const w = style === 'wavy';
-        const pts = [[CX, 20], [CX + 40, 36], [CX + 48, 90], [CX + (w ? 58 : 50), 160], [CX + (w ? 64 : 56), 230], [CX + (w ? 50 : 46), 262, true],
-          [CX - (w ? 50 : 46), 262, true], [CX - (w ? 64 : 56), 230], [CX - (w ? 58 : 50), 160], [CX - 48, 90], [CX - 40, 36]];
-        s += fill(smooth(pts));
-      } else if (style === 'bob') {
-        s += fill(smooth([[CX, 22], [CX + 44, 40], [CX + 50, 100], [CX + 50, 140, true], [CX - 50, 140, true], [CX - 50, 100], [CX - 44, 40]]));
-      } else if (style === 'medium') {
-        s += fill(smooth([[CX, 22], [CX + 44, 40], [CX + 48, 110], [CX + 46, 178, true], [CX - 46, 178, true], [CX - 48, 110], [CX - 44, 40]]));
-      } else if (style === 'ponytail') {
-        s += fill(smooth([[CX + 26, 46], [CX + 50, 70], [CX + 56, 140], [CX + 48, 200], [CX + 40, 150], [CX + 34, 90]]));
-      } else if (style === 'bun') {
-        s += `<circle cx="${CX}" cy="22" r="21" fill="${col}"/><circle cx="${CX}" cy="22" r="21" fill="url(#${P}hairg)"/>`;
-        s += strands([`M${CX - 12} 14 Q${CX} 6 ${CX + 13} 16`, `M${CX - 14} 26 Q${CX} 34 ${CX + 14} 26`]);
+    if (kind === 'stubble' || kind === 'full') {
+      const op = kind === 'stubble' ? 0.2 : 0.92;
+      s += `<path d="M${f(CX - d.cheek + 1)} 96 Q${f(CX - d.jaw)} 122 ${f(CX - d.chin)} ${f(d.chinY - 6)} Q${CX} ${d.chinY + (kind === 'full' ? 6 : 0)} ${f(CX + d.chin)} ${f(d.chinY - 6)} Q${f(CX + d.jaw)} 122 ${f(CX + d.cheek - 1)} 96 L${f(CX + d.cheek - 6)} 100 Q${CX + 18} 112 ${CX + 14} 128 Q${CX} 136 ${CX - 14} 128 Q${CX - 18} 112 ${f(CX - d.cheek + 6)} 100Z" fill="${col}" opacity="${op}"/>`;
+      s += `<path d="M${CX - 13} 117 Q${CX} 111 ${CX + 13} 117 L${CX + 12} 119.5 Q${CX} 115 ${CX - 12} 119.5Z" fill="${col}" opacity="${op}"/>`;
+    }
+    if (kind === 'mustache' || kind === 'goatee') s += `<path d="M${CX - 15} 120 Q${CX - 8} 112 ${CX} 115 Q${CX + 8} 112 ${CX + 15} 120 Q${CX + 8} 117 ${CX} 118.5 Q${CX - 8} 117 ${CX - 15} 120Z" fill="${col}"/>`;
+    if (kind === 'goatee') s += `<path d="M${CX - 9} 131 Q${CX} 127 ${CX + 9} 131 Q${CX + 8} ${d.chinY + 2} ${CX} ${d.chinY + 4} Q${CX - 8} ${d.chinY + 2} ${CX - 9} 131Z" fill="${col}"/>`;
+    return s;
+  }
+  function drawGlasses(b, d) {
+    const kind = b.p.glasses || 'none'; if (kind === 'none') return '';
+    const col = kind === 'thin' ? '#b89a5e' : '#211b17', w = kind === 'thin' ? 1.2 : 2.4;
+    let s = '';
+    for (const sd of [1, -1]) {
+      const ex = CX + sd * 16.5;
+      if (kind === 'square') s += `<rect x="${f(ex - 12)}" y="76" width="24" height="17" rx="4" fill="#fff" fill-opacity=".08" stroke="${col}" stroke-width="${w}"/>`;
+      else s += `<ellipse cx="${f(ex)}" cy="85" rx="11.5" ry="${kind === 'thin' ? 9 : 10}" fill="#fff" fill-opacity=".08" stroke="${col}" stroke-width="${w}"/>`;
+      s += line(`M${f(ex + sd * 12)} 82 L${f(CX + sd * (d.cheek - 1))} 84`, col, w * 0.8, 1);
+    }
+    s += line(`M${CX - 5} 83 Q${CX} 79.5 ${CX + 5} 83`, col, w * 0.8, 1);
+    return s;
+  }
+
+  /** 各髮型的形狀（x 相對臉中心） */
+  function hairDef(style) {
+    const L = {
+      long: {
+        back: [[0, 18], [40, 32], [48, 90], [50, 160], [54, 230], [46, 262, 1], [-46, 262, 1], [-54, 230], [-50, 160], [-48, 90], [-40, 32]],
+        front: [[-46, 250, 1], [-48, 190], [-46, 90], [-43, 50], [-26, 25], [0, 19], [26, 25], [43, 50], [46, 90], [48, 190], [46, 250, 1], [36, 180], [35, 110], [33, 66], [18, 44], [2, 36, 1], [-16, 44], [-33, 66], [-35, 110], [-36, 180]],
+        strands: ['M6 28 Q34 34 43 80', 'M-6 28 Q-34 34 -43 80', 'M40 110 Q44 160 42 230', 'M-40 110 Q-44 160 -42 230']
+      },
+      bangs: {
+        back: [[0, 18], [40, 32], [48, 90], [50, 160], [54, 230], [46, 262, 1], [-46, 262, 1], [-54, 230], [-50, 160], [-48, 90], [-40, 32]],
+        front: [[-46, 250, 1], [-48, 190], [-46, 90], [-43, 48], [-26, 24], [0, 18], [26, 24], [43, 48], [46, 90], [48, 190], [46, 250, 1], [36, 180], [35, 110], [35, 74, 1], [18, 69], [0, 70], [-18, 69], [-35, 74, 1], [-35, 110], [-36, 180]],
+        strands: ['M-26 40 L-24 68', 'M-12 34 L-11 68', 'M2 33 L2 68', 'M15 34 L15 67', 'M28 40 L27 68', 'M40 110 Q44 160 42 230', 'M-40 110 Q-44 160 -42 230']
+      },
+      wavy: {
+        back: [[0, 16], [42, 30], [52, 80], [58, 120], [52, 150], [62, 185], [56, 215], [64, 245], [50, 272, 1], [-50, 272, 1], [-64, 245], [-56, 215], [-62, 185], [-52, 150], [-58, 120], [-52, 80], [-42, 30]],
+        front: [[-50, 245, 1], [-58, 205], [-48, 165], [-56, 125], [-47, 85], [-43, 44], [-20, 21], [14, 19], [34, 25], [45, 50], [48, 92], [55, 130], [47, 168], [54, 208], [46, 245, 1], [38, 192], [38, 132], [35, 80], [26, 50], [14, 36, 1], [-6, 48], [-25, 64], [-33, 84], [-35, 124], [-38, 182]],
+        strands: ['M14 24 Q-10 34 -30 62', 'M-46 140 q10 22 -2 44 q-10 22 4 44', 'M46 140 q-10 22 2 44 q10 22 -4 44', 'M20 30 Q36 40 42 80']
+      },
+      medium: {
+        back: [[0, 20], [44, 36], [50, 100], [52, 160], [46, 182, 1], [-46, 182, 1], [-52, 160], [-50, 100], [-44, 36]],
+        front: [[-50, 176, 1], [-52, 130], [-48, 70], [-30, 26], [10, 18], [34, 26], [46, 56], [50, 110], [50, 176, 1], [40, 140], [37, 100], [34, 64], [20, 46], [10, 38, 1], [-8, 52], [-26, 72], [-36, 98], [-40, 140]],
+        strands: ['M10 24 Q-12 40 -30 70', 'M44 120 Q48 150 44 172', 'M-44 120 Q-48 150 -44 172']
+      },
+      bob: {
+        back: [[0, 20], [44, 36], [52, 90], [54, 128], [50, 146, 1], [-50, 146, 1], [-54, 128], [-52, 90], [-44, 36]],
+        front: [[-52, 144, 1], [-54, 110], [-48, 60], [-30, 28], [-10, 20], [20, 22], [42, 36], [50, 70], [53, 110], [51, 144, 1], [42, 132], [37, 100], [34, 62], [20, 44], [-10, 34, 1], [-24, 50], [-34, 72], [-37, 104], [-42, 134]],
+        strands: ['M-10 24 Q16 30 36 56', 'M-10 24 Q-30 34 -40 80', 'M46 90 Q50 120 46 140']
+      },
+      pixie: {
+        back: [[0, 20], [40, 34], [44, 84], [38, 110, 1], [-38, 110, 1], [-44, 84], [-40, 34]],
+        front: [[-40, 98, 1], [-43, 62], [-35, 32], [-12, 19], [14, 19], [34, 29], [42, 54], [41, 88, 1], [36, 66], [26, 56], [10, 60], [-6, 66], [-22, 64], [-34, 70]],
+        strands: ['M24 26 Q0 34 -20 58', 'M30 34 Q10 44 -6 62']
+      },
+      short: {
+        back: [[0, 18], [40, 30], [44, 70], [40, 98, 1], [-40, 98, 1], [-44, 70], [-40, 30]],
+        front: [[-40, 90, 1], [-43, 56], [-36, 28], [-16, 14], [10, 13], [32, 22], [43, 46], [40, 90, 1], [37, 70], [30, 62], [22, 67], [14, 60], [4, 67], [-6, 61], [-16, 67], [-26, 60], [-34, 69]],
+        strands: ['M-20 22 L-16 60', 'M-4 18 L0 60', 'M12 18 L16 58', 'M26 26 L30 58']
+      },
+      sidepart: {
+        back: [[0, 16], [40, 28], [44, 66], [40, 94, 1], [-40, 94, 1], [-44, 66], [-40, 28]],
+        front: [[-39, 84, 1], [-41, 52], [-34, 26], [-14, 9], [12, 6], [34, 16], [44, 40], [40, 84, 1], [37, 58], [30, 46], [14, 42], [-4, 44], [-14, 40, 1], [-24, 48], [-34, 60]],
+        strands: ['M-14 38 Q-16 24 -12 10', 'M-8 30 Q14 12 38 26', 'M-6 38 Q18 24 40 40', 'M-20 36 Q-30 34 -36 50']
+      },
+      buzz: {
+        back: [],
+        front: [[-39.5, 82, 1], [-40.5, 52], [-30, 30], [0, 23], [30, 30], [40.5, 52], [39.5, 82, 1], [35, 60], [20, 48], [0, 46], [-20, 48], [-35, 60]],
+        strands: [], opacity: 0.78
+      },
+      ponytail: {
+        back: [[4, 14], [24, 2], [50, 12], [68, 50], [70, 100], [64, 160], [56, 204, 1], [50, 150], [52, 100], [46, 58], [30, 28]],
+        front: [[-38.5, 88, 1], [-40.5, 58], [-34, 34], [-18, 23], [0, 20], [18, 23], [34, 34], [40.5, 58], [38.5, 88, 1], [35, 66], [28, 52], [14, 45], [0, 43], [-14, 45], [-28, 52], [-35, 66]],
+        strands: ['M0 44 Q-6 30 2 22', 'M-20 48 Q-20 30 -4 22', 'M20 48 Q20 30 6 22', 'M58 60 Q62 110 56 180'], tie: [12, 10]
+      },
+      bun: {
+        back: [], bun: true,
+        front: [[-38.5, 88, 1], [-40.5, 58], [-34, 34], [-18, 23], [0, 20], [18, 23], [34, 34], [40.5, 58], [38.5, 88, 1], [35, 66], [28, 52], [14, 45], [0, 43], [-14, 45], [-28, 52], [-35, 66]],
+        strands: ['M0 44 Q-4 30 0 22', 'M-20 48 Q-18 30 -4 22', 'M20 48 Q18 30 4 22', 'M-38 70 q-3 14 1 26', 'M38 70 q3 14 -1 26']
+      },
+      curly: { curly: true, back: [], front: [], strands: [] }
+    };
+    return L[style] || L.long;
+  }
+  function drawHair(b, P, layer) {
+    const p = b.p, col = p.hairColor, D = hairDef(p.hair);
+    const rel = pts => smooth(pts.map(([x, y, c]) => [CX + x, y, !!c]));
+    const fill = (d, op) => `<g opacity="${op || 1}"><path d="${d}" fill="${col}"/><path d="${d}" fill="url(#${P}hairg)"/></g>`;
+    let s = '';
+    if (D.curly) {
+      // 捲髮：以大量小圓組成蓬鬆輪廓
+      const ring = [];
+      if (layer === 'back') {
+        for (let a = 150; a <= 390; a += 15) { const r = a * Math.PI / 180; ring.push([CX + Math.cos(r) * 52, 82 + Math.sin(r) * 62, 17]); }
+        for (let y = 100; y <= 140; y += 16) ring.push([CX - 52, y, 15], [CX + 52, y, 15]);
+        s += `<path d="${smooth([[CX - 50, 140], [CX - 56, 70], [CX - 30, 22], [CX, 14], [CX + 30, 22], [CX + 56, 70], [CX + 50, 140]])}" fill="${col}"/>`;
+      } else {
+        for (let k = -1; k <= 1.001; k += 0.18) ring.push([CX + k * 38, 52 - Math.cos(k * 1.3) * 16 + Math.abs(k) * 12, 9.5]);
+        s += `<path d="${smooth([[CX - 44, 76, true], [CX - 44, 40], [CX - 24, 20], [CX, 16], [CX + 24, 20], [CX + 44, 40], [CX + 44, 76, true], [CX + 34, 56], [CX, 42], [CX - 34, 56]])}" fill="${col}"/>`;
       }
+      for (const [x, y, r] of ring) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${col}"/><circle cx="${f(x - r * 0.25)}" cy="${f(y - r * 0.3)}" r="${f(r * 0.45)}" fill="#fff" opacity=".07"/><path d="M${f(x - r * 0.6)} ${f(y + r * 0.1)} q${f(r * 0.6)} ${f(-r * 0.6)} ${f(r * 1.1)} 0" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="1"/>`;
       return s;
     }
-    // 前層：頭頂與瀏海
-    if (style === 'short') {
-      s += fill(smooth([[CX - 39, 82, true], [CX - 41, 52], [CX - 28, 28], [CX, 21], [CX + 28, 27], [CX + 41, 50], [CX + 39, 82, true], [CX + 34, 62], [CX + 22, 52], [CX + 4, 50], [CX - 14, 52], [CX - 32, 62]]));
-      s += strands([`M${CX - 20} 34 q14 -6 28 0`, `M${CX - 30} 44 q14 -8 30 -2`]);
-    } else if (style === 'ponytail' || style === 'bun') {
-      s += fill(smooth([[CX - 39, 90, true], [CX - 41, 54], [CX - 26, 29], [CX, 23], [CX + 26, 29], [CX + 41, 54], [CX + 39, 90, true], [CX + 33, 62], [CX + 16, 47], [CX, 45], [CX - 16, 47], [CX - 33, 62]]));
-      s += strands([`M${CX} 26 Q${CX - 18} 32 ${CX - 30} 52`, `M${CX} 26 Q${CX + 18} 32 ${CX + 30} 52`]);
-    } else {
-      // 長髮 / 波浪 / 鮑伯 / 中長：中分瀏海 + 兩側垂落
-      const sideBottom = style === 'bob' ? 136 : style === 'medium' ? 170 : style === 'wavy' ? 240 : 250;
-      const sx = style === 'wavy' ? 52 : 46;
-      const pts = [[CX - sx + 2, sideBottom, true], [CX - sx, sideBottom - 60], [CX - 46, 90], [CX - 43, 50], [CX - 26, 27], [CX, 21], [CX + 26, 27], [CX + 43, 50], [CX + 46, 90], [CX + sx, sideBottom - 60], [CX + sx - 2, sideBottom, true],
-        [CX + 36, sideBottom - 70], [CX + 35, 110], [CX + 34, 66], [CX + 18, 46], [CX + 2, 37, true], [CX - 16, 47], [CX - 33, 68], [CX - 35, 110], [CX - 36, sideBottom - 70]];
-      s += fill(smooth(pts));
-      s += strands([`M${CX + 6} 28 Q${CX + 34} 34 ${CX + 43} 80`, `M${CX - 6} 28 Q${CX - 34} 34 ${CX - 43} 80`, `M${CX + 40} 110 Q${CX + 44} 150 ${CX + 42} ${sideBottom - 20}`, `M${CX - 40} 110 Q${CX - 44} 150 ${CX - 42} ${sideBottom - 20}`]);
-      if (style === 'wavy') s += strands([`M${CX - 44} 150 q8 20 -2 40 q-8 20 4 40`, `M${CX + 44} 150 q-8 20 2 40 q8 20 -4 40`]);
+    if (layer === 'back') {
+      if (D.back.length) s += fill(rel(D.back));
+      if (D.bun) s += `<circle cx="${CX}" cy="12" r="22" fill="${col}"/><circle cx="${CX}" cy="12" r="22" fill="url(#${P}hairg)"/>` + line(`M${CX - 14} 6 Q${CX} -4 ${CX + 15} 8 M${CX - 16} 18 Q${CX} 28 ${CX + 16} 18`, C.shade(col, 0.25), 1, 0.3);
+      return s;
     }
+    s += fill(rel(D.front), D.opacity);
+    if (p.hair === 'buzz') for (let i = 0; i < 40; i++) { const a = (i * 137.5) % 180, r = 10 + (i * 7) % 26; s += `<circle cx="${f(CX + Math.cos(a * Math.PI / 180) * r * 1.3)}" cy="${f(56 - Math.sin(a * Math.PI / 180) * r * 0.9)}" r=".8" fill="#000" opacity=".25"/>`; }
+    if (D.strands && D.strands.length) s += `<g transform="translate(${CX} 0)">${D.strands.map(d => line(d, C.shade(col, 0.28), 1, 0.3)).join('')}</g>`;
+    if (D.tie) s += `<ellipse cx="${CX + D.tie[0]}" cy="${D.tie[1]}" rx="7" ry="5" fill="${C.shade(col, -0.45)}"/>`;
     return s;
   }
 
@@ -523,16 +654,18 @@
     s += part(d, fab.fill, P, { stroke: fab.line, vshade: true });
     // 每條褲管各自的明暗
     for (const sd of [1, -1]) {
-      const lp = [];
-      for (const y of [420, ...ys]) lp.push([CX + sd * (b.legCx(y) + half(y)), y]);
-      for (let i = ys.length - 1; i >= 0; i--) { const y = ys[i]; lp.push([CX + sd * Math.max(2, b.legCx(y) - half(y)), y]); }
-      s += `<path d="${smooth(lp)}" fill="url(#${P}sh)" opacity=".8"/>`;
+      const lp = [[CX + sd * (b.wa + 3), 328], [CX + sd * ((b.wa + b.hi) / 2 + 5), 370], [CX + sd * (b.hi + e * 0.6), 412]];
+      for (const y of ys) lp.push([CX + sd * (b.legCx(y) + half(y)), y, y === hemY]);
+      for (let i = ys.length - 1; i >= 0; i--) { const y = ys[i]; lp.push([CX + sd * Math.max(2, b.legCx(y) - half(y)), y, y === hemY]); }
+      lp.push([CX, 462, true], [CX, 328, true]);
+      s += `<path d="${smooth(lp)}" fill="url(#${P}sh)" opacity=".7"/>`;
       if (tpl.crease) s += line(`M${f(CX + sd * b.legCx(470))} 470 L${f(CX + sd * b.legCx(hemY))} ${hemY - 3}`, fab.line, 1, 0.45);
       if (len > 0.6) {
         const kx = CX + sd * b.legCx(600);
         s += line(`M${f(kx - 10)} 600 q10 6 20 0 M${f(kx - 8)} 612 q8 4 16 0`, fab.line, 1, 0.25);
       }
       if (tpl.fit === 'jogger') s += `<rect x="${f(CX + sd * b.legCx(hemY) - 13)}" y="${hemY - 14}" width="26" height="14" rx="3" fill="#000" opacity=".12"/>`;
+      if (tpl.slant) s += line(`M${f(CX + sd * (b.wa + 1))} 342 L${f(CX + sd * (b.hi - 2))} 392`, fab.line, 1.1, 0.5);
       if (tpl.texture === 'denim') {
         const hx = CX + sd * (b.legCx(440) + 6);
         s += line(`M${f(CX + sd * (b.wa - 2))} 340 Q${f(hx)} 352 ${f(CX + sd * (b.hi - 4))} 360`, '#e0a548', 0.9, 0.7);
@@ -595,6 +728,15 @@
       s += line(`M${CX} 138 L${CX} ${hemY}`, '#2a2a2a', 1.6, 0.8);
       s += `<rect x="${CX - 3}" y="200" width="6" height="12" rx="1.5" fill="#bbb"/>`;
       s += line(`M${CX - b.ch - 6} 250 L${CX - b.ch + 26} 250 M${CX + b.ch + 6} 250 L${CX + b.ch - 26} 250`, C.mix(item.color, '#ffffff', .6), 3, 0.8);
+    } else if (tpl.style === 'bomber') {
+      const rib = C.shade(item.color, -0.18);
+      s += `<path d="M${CX - nk - 8} 134 L${CX + nk + 8} 134 L${CX + nk + 14} 166 Q${CX} 174 ${CX - nk - 14} 166Z" fill="${rib}"/>`;
+      for (let x = -nk - 6; x <= nk + 6; x += 4) s += line(`M${CX + x} 136 L${CX + x * 1.15} 166`, '#000', 0.7, 0.18);
+      s += line(`M${CX} 136 L${CX} ${hemY - 14}`, '#2a2a2a', 1.6, 0.75);
+      s += `<rect x="${CX - 3}" y="182" width="6" height="12" rx="1.5" fill="#c9c2b4"/>`;
+      s += `<rect x="${f(CX - sideW(hemY) + 2)}" y="${hemY - 18}" width="${f(2 * sideW(hemY) - 4)}" height="18" rx="4" fill="${rib}"/>`;
+      for (let x = -sideW(hemY) + 6; x < sideW(hemY) - 4; x += 4) s += line(`M${f(CX + x)} ${hemY - 16} l0 14`, '#000', 0.7, 0.16);
+      for (const sd of [1, -1]) s += line(`M${f(CX + sd * (b.wa - 2))} 340 l${sd * 6} 32`, fab.line, 1.6, 0.55);
     } else if (tpl.style === 'jacket') {
       for (const sd of [1, -1]) {
         const col = [[CX + sd * (nk + 2), 146], [CX + sd * (nk + 22), 164], [CX + sd * 24, 194, true], [CX + sd * 4, 172]];
@@ -610,7 +752,7 @@
       s += `<rect x="${CX - 12}" y="328" width="24" height="17" rx="2" fill="none" stroke="${C.shade(item.color, -0.45)}" stroke-width="2"/>`;
       s += line(`M${CX + 8} 343 q6 30 -2 60 M${CX + 14} 343 q8 26 6 52`, C.shade(item.color, -0.12), 7, 0.95);
     }
-    const sl = sleeves(b, { sleeve: 1, rib: tpl.style === 'puffer' || tpl.style === 'open' }, fab, P, Math.max(7, e * 0.6));
+    const sl = sleeves(b, { sleeve: 1, rib: tpl.style === 'puffer' || tpl.style === 'open' || tpl.style === 'bomber' }, fab, P, Math.max(7, e * 0.6));
     let sl2 = sl;
     if (tpl.style === 'puffer') {
       for (const sd of [1, -1]) {
@@ -642,7 +784,7 @@
         s += `<rect x="${f(cx - 13)}" y="816" width="27" height="6" rx="2.5" fill="${sole}"/>`;
         s += line(`M${f(R[0][0])} ${top + 6} L${f(Lf[2][0])} ${top + 6}`, fab.line, 1.2, 0.4);
       } else {
-        const topY = kind === 'heel' ? 798 : kind === 'sandal' ? 806 : kind === 'loafer' ? 790 : 780;
+        const topY = kind === 'heel' ? 798 : kind === 'sandal' ? 806 : kind === 'loafer' || kind === 'derby' ? 789 : 780;
         const pts = [[cx - sd * 10, topY, true], [cx + sd * 11, topY], [cx + sd * 15, 806], [cx + sd * 15, 814, true], [cx + sd * 9, 822], [cx - sd * 6, 822], [cx - sd * 12, 814, true], [cx - sd * 11.5, 800]];
         if (kind === 'heel') {
           const hp = [[cx - sd * 9, 798, true], [cx + sd * 11, 799], [cx + sd * 12, 810], [cx + sd * 5, 824], [cx + sd * 1, 826], [cx - sd * 4, 824], [cx - sd * 10, 811]];
@@ -658,6 +800,7 @@
             for (let y = 788; y < 808; y += 6) s += line(`M${f(cx - 5)} ${y} L${f(cx + 6)} ${y}`, '#fff', 1.4, 0.9);
             s += line(`M${f(cx - sd * 12)} 810 Q${cx} 806 ${f(cx + sd * 14)} 811`, '#fff', 1.6, 0.6);
           }
+          if (kind === 'derby') { s += line(`M${f(cx)} 790 L${f(cx)} 806`, C.shade(item.color, -0.4), 1, 0.8); for (let y = 793; y < 806; y += 4) s += line(`M${f(cx - 4)} ${y} L${f(cx + 4)} ${y}`, C.shade(item.color, 0.3), 0.9, 0.7); s += line(`M${f(cx - 13)} 810 Q${cx} 805 ${f(cx + 14)} 810`, C.shade(item.color, 0.35), 0.8, 0.5); }
           if (kind === 'loafer') s += line(`M${f(cx - 8)} 799 L${f(cx + 9)} 799`, C.shade(item.color, -0.4), 2.4, 0.9);
         }
       }
@@ -687,6 +830,24 @@
       s += line(`M${CX + b.sh - 16} 178 L${bx + 20} ${by + 4}`, C.shade(item.color, -0.3), 3.4, 1);
       s += part(smooth([[bx - 18, by, true], [bx + 30, by, true], [bx + 32, by + 50, true], [bx - 20, by + 50, true]]), fab.fill, P, { stroke: fab.line });
       s += `<path d="M${bx - 18} ${by} L${bx + 30} ${by} L${bx + 30} ${by + 18} Q${bx + 6} ${by + 26} ${bx - 18} ${by + 18}Z" fill="${C.shade(item.color, -0.12)}"/><circle cx="${bx + 6}" cy="${by + 21}" r="2.5" fill="#d8c08a"/>`;
+    } else if (kind === 'cap') {
+      s += `<path d="M${CX - 42} 58 Q${CX} 48 ${CX + 42} 58 Q${CX + 46} 70 ${CX + 30} 74 Q${CX} 68 ${CX - 30} 74 Q${CX - 46} 70 ${CX - 42} 58Z" fill="${C.shade(item.color, -0.12)}"/>`;
+      s += part(smooth([[CX - 42, 60, true], [CX - 40, 30], [CX - 20, 12], [CX, 8], [CX + 20, 12], [CX + 40, 30], [CX + 42, 60, true], [CX, 54]]), fab.fill, P, { stroke: fab.line });
+      s += line(`M${CX} 10 L${CX} 54 M${CX - 22} 14 Q${CX - 14} 34 ${CX - 16} 56 M${CX + 22} 14 Q${CX + 14} 34 ${CX + 16} 56`, fab.line, 0.9, 0.4);
+      s += `<circle cx="${CX}" cy="10" r="3" fill="${C.shade(item.color, -0.2)}"/>`;
+      s += `<path d="M${CX - 30} 72 Q${CX} 64 ${CX + 30} 72" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="3"/>`;
+    } else if (kind === 'backpack') {
+      const st = C.shade(item.color, -0.15);
+      for (const sd of [1, -1]) {
+        s += part(smooth([[CX + sd * (b.nk + 12), 166, true], [CX + sd * (b.nk + 26), 168, true], [CX + sd * (b.ch - 2), 260], [CX + sd * (b.ch + 2), 330, true], [CX + sd * (b.ch - 10), 330, true], [CX + sd * (b.ch - 14), 262]]), st, P, { stroke: C.shade(item.color, -0.35) });
+        s += `<rect x="${f(CX + sd * (b.ch - 6) - 6)}" y="300" width="12" height="9" rx="2" fill="#2a2a2a" opacity=".7"/>`;
+      }
+      s += line(`M${CX - b.ch + 6} 262 L${CX + b.ch - 6} 262`, st, 3, 0.9);
+    } else if (kind === 'tie') {
+      const tc = C.shade(item.color, -0.1);
+      s += `<path d="M${CX - 6} 168 L${CX + 6} 168 L${CX + 4.5} 180 L${CX - 4.5} 180Z" fill="${tc}"/>`;
+      s += part(smooth([[CX - 4.5, 180, true], [CX + 4.5, 180, true], [CX + 10, 300], [CX + 10.5, 312, true], [CX, 322, true], [CX - 10.5, 312, true], [CX - 10, 300]]), fab.fill, P, { stroke: fab.line });
+      s += line(`M${CX - 2} 182 L${CX - 4} 310`, '#fff', 0.8, 0.15);
     } else if (kind === 'tote') {
       const A = b.arm(-1), hx = A.W[0] + 4, hy = A.W[1] + 40;
       s += `<path d="M${f(hx - 18)} ${f(hy + 12)} Q${f(hx - 12)} ${f(hy - 30)} ${f(hx + 2)} ${f(hy - 6)}" fill="none" stroke="${C.shade(item.color, -0.3)}" stroke-width="3"/>`;
@@ -705,6 +866,7 @@
       case 'shoes': return { x: CX - b.legCx(778) - 32, y: 770, w: 2 * b.legCx(778) + 64, h: 56, a: 'xMidYMax' };
       case 'hat': return { x: CX - 62, y: -6, w: 124, h: 80, a: 'xMidYMax' };
       case 'scarf': return { x: CX - 56, y: 120, w: 112, h: 190, a: 'xMidYMin' };
+      case 'tie': return { x: CX - 18, y: 164, w: 36, h: 160, a: 'xMidYMin' };
       default: return { x: CX - b.hi - 80, y: 360, w: 95, h: 120, a: 'xMidYMid' };
     }
   }
@@ -730,10 +892,10 @@
     const tplOf = it => G.T[it.type] || G.T[{ top: 'tshirt', bottom: 'jeans', dress: 'dress_a', outer: 'blazer', shoes: 'sneakers' }[it.cat]] || G.T.crossbody;
     const usePhoto = it => it.image && it.fitMode !== 'fit';
     let dress = get('dress'), top = dress ? null : get('top'), bottom = dress ? null : get('bottom');
-    const outer = get('outer'), shoes = get('shoes'), hat = get('hat'), scarf = get('scarf'), bag = get('bag');
+    const outer = get('outer'), shoes = get('shoes'), hat = get('hat'), scarf = get('scarf'), bag = get('bag'), tie = get('tie');
     const tucked = !!(outfit && outfit.tucked);
 
-    const L = { back: '', body: '', shoes: '', lower: '', upper: '', arms: '', sleeves: '', outerBody: '', outerSleeves: '', neck: '', head: '', hairFront: '', hat: '', front: '', photo: '' };
+    const L = { back: '', body: '', shoes: '', lower: '', upper: '', arms: '', sleeves: '', outerBody: '', outerSleeves: '', tie: '', neck: '', head: '', hairFront: '', hat: '', front: '', photo: '' };
     L.back += drawHair(b, P, 'back');
     L.body += drawBody(b, P);
     L.body += drawUnderwear(b, P, !top && !dress, !bottom && !dress);
@@ -753,6 +915,7 @@
       if (usePhoto(outer)) L.outerSleeves += drawPhoto(b, outer, 'outer');
       else { const r = drawOuter(b, outer, tplOf(outer), P, defs); L.outerBody += r.body; L.outerSleeves += r.sleeves; }
     }
+    if (tie) L.tie += usePhoto(tie) ? drawPhoto(b, tie, 'tie') : drawAccessory(b, tie, tplOf(tie), P, defs, 'tie');
     if (scarf) L.neck += usePhoto(scarf) ? drawPhoto(b, scarf, 'scarf') : drawAccessory(b, scarf, tplOf(scarf), P, defs, 'scarf');
     if (bag) L.front += usePhoto(bag) ? drawPhoto(b, bag, 'bag') : drawAccessory(b, bag, tplOf(bag), P, defs, 'bag');
     L.head += drawHead(b, P);
@@ -768,7 +931,7 @@
       ${opts.ghost ? '' : `<ellipse cx="${CX}" cy="822" rx="95" ry="12" fill="url(#${P}floor)"/>`}
       <g transform="translate(${CX} 822) scale(${f(scale * 1000) / 1000}) translate(${-CX} -822)">
         ${ghost(L.back)}${ghost(L.body)}${L.shoes}${torsoClothes}
-        ${ghost(L.arms)}<g filter="url(#${P}drop)">${L.sleeves}</g>${L.photo}
+        ${ghost(L.arms)}<g filter="url(#${P}drop)">${L.sleeves}</g>${L.photo}${L.tie}
         <g filter="url(#${P}drop)">${L.outerBody}${L.outerSleeves}</g>
         ${L.neck}${ghost(L.head)}${ghost(L.hairFront)}${L.hat}${L.front}
       </g>`;
@@ -777,7 +940,7 @@
     return svg.replace(/__P__/g, P);
   }
 
-  const THUMB_VB = { top: '62 120 276 340', outer: '52 120 296 520', bottom: '80 300 240 520', dress: '58 120 284 640', shoes: '112 740 176 96', hat: '112 -8 176 104', scarf: '118 110 164 230', bag: '58 150 284 340' };
+  const THUMB_VB = { top: '62 120 276 340', outer: '52 120 296 520', bottom: '80 300 240 520', dress: '58 120 284 640', shoes: '112 740 176 96', hat: '112 -8 176 104', scarf: '118 110 164 230', tie: '120 140 160 200', bag: '58 150 284 340' };
   /** 單件衣物縮圖（淡化人台 + 該部位裁切） */
   function thumb(item, body) {
     const slot = G.slotOf(item);
@@ -786,5 +949,5 @@
     return render(Object.assign({}, body || {}, { figure: (body && body.figure) || 'female' }), o, { [item.id]: item }, { ghost: true, viewBox: THUMB_VB[slot] || THUMB_VB.top, cls: 'thumb-svg' });
   }
 
-  global.AAvatar = { render, thumb, DEFAULT_BODY, SKINS, HAIR_COLORS, HAIR_STYLES, photoBox, buildBody };
+  global.AAvatar = { render, thumb, DEFAULT_BODY, FIGURE_DEFAULTS, SKINS, HAIR_COLORS, HAIR_STYLES, HAIR_GROUPS, FACE_SHAPES, EYE_SHAPES, GLASSES, BEARDS, LIPS, photoBox, buildBody };
 })(window);

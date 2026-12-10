@@ -280,3 +280,5 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
   .onb-modal .modal-card { overflow: auto; }
   .shape-grid { grid-template-columns: repeat(2, 1fr); }
 }
+.hair-group { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: start; margin-bottom: 6px; }
+.hair-group .tiny { padding-top: 6px; }

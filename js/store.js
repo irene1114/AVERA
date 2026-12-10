@@ -36,7 +36,7 @@
   function makeItem(type, color, extra = {}) {
     const t = G.T[type];
     return Object.assign({
-      id: uid(), type, cat: t.cat, slot: t.slot, name: extra.name || t.name, color,
+      id: uid(), type, cat: t.cat, slot: t.slot, gender: t.g || 'unisex', name: extra.name || t.name, color,
       pattern: 'solid', warmth: t.warmth, formality: t.formality, occasions: t.occ.slice(),
       seasons: t.warmth >= 3 ? ['autumn', 'winter'] : t.warmth === 0 ? ['spring', 'summer'] : ['spring', 'summer', 'autumn'],
       price: 0, brand: '', purchased: daysAgo(200), wearCount: 0, lastWorn: null, status: 'clean',
@@ -44,8 +44,8 @@
     }, extra);
   }
 
-  function sampleState() {
-    const I = [
+  function womenItems() {
+    return [
       makeItem('shirt', '#f4f3ef', { name: '白色牛津襯衫', price: 990, brand: 'UNIQLO', wearCount: 18 }),
       makeItem('tshirt', '#1b1b1d', { name: '黑色素 T', price: 390, wearCount: 32 }),
       makeItem('tshirt', '#f4f3ef', { name: '白色條紋 T', pattern: 'stripe', patternColor: '#1f2d4d', price: 590, wearCount: 14 }),
@@ -76,11 +76,55 @@
       makeItem('crossbody', '#a97c50', { name: '駝色斜背包', price: 1590, wearCount: 25 }),
       makeItem('beanie', '#ece3d0', { name: '米色毛帽', price: 490, wearCount: 3 })
     ];
+  }
+  function menItems() {
+    return [
+      makeItem('shirt', '#f4f3ef', { name: '白色牛津襯衫', price: 990, brand: 'UNIQLO', wearCount: 22 }),
+      makeItem('shirt', '#9cc3e6', { name: '淺藍條紋襯衫', pattern: 'stripe', patternColor: '#f4f3ef', price: 1190, wearCount: 9 }),
+      makeItem('tshirt', '#1b1b1d', { name: '黑色素 T', price: 390, wearCount: 35 }),
+      makeItem('tshirt', '#f4f3ef', { name: '白色素 T', price: 390, wearCount: 28 }),
+      makeItem('polo', '#1f2d4d', { name: '深藍 Polo 衫', price: 790, wearCount: 8 }),
+      makeItem('knit', '#c3a77c', { name: '駝色針織衫', price: 1290, wearCount: 6 }),
+      makeItem('turtleneck', '#1b1b1d', { name: '黑色高領毛衣', price: 1490, wearCount: 2, lastWorn: daysAgo(98) }),
+      makeItem('hoodie', '#8a8c90', { name: '灰色帽 T', price: 1190, wearCount: 24 }),
+      makeItem('jeans', '#4a6e96', { name: '直筒牛仔褲', price: 1490, wearCount: 45 }),
+      makeItem('slacks', '#3d3f44', { name: '炭灰西裝褲', price: 1490, wearCount: 14 }),
+      makeItem('chinos', '#c3a77c', { name: '卡其休閒褲', price: 1190, wearCount: 18 }),
+      makeItem('joggers', '#1b1b1d', { name: '黑色運動褲', price: 990, wearCount: 16 }),
+      makeItem('shorts', '#4c5a3b', { name: '軍綠短褲', price: 690, wearCount: 1, lastWorn: daysAgo(140) }),
+      makeItem('blazer', '#1f2d4d', { name: '深藍西裝外套', price: 3990, wearCount: 7 }),
+      makeItem('coat', '#a97c50', { name: '駝色羊毛大衣', price: 4990, wearCount: 5 }),
+      makeItem('bomber', '#4c5a3b', { name: '軍綠飛行外套', price: 2290, wearCount: 12 }),
+      makeItem('denim_jacket', '#4a6e96', { name: '牛仔外套', price: 1990, wearCount: 9 }),
+      makeItem('puffer', '#1b1b1d', { name: '黑色羽絨外套', price: 3990, wearCount: 6 }),
+      makeItem('windbreaker', '#3d3f44', { name: '灰色防風外套', price: 2490, wearCount: 3 }),
+      makeItem('sneakers', '#f4f3ef', { name: '白色休閒鞋', price: 2690, wearCount: 70 }),
+      makeItem('derby', '#3a2a22', { name: '深咖啡德比鞋', price: 2990, wearCount: 10 }),
+      makeItem('loafers', '#1b1b1d', { name: '黑色樂福鞋', price: 2290, wearCount: 6 }),
+      makeItem('boots', '#6b4630', { name: '咖啡短靴', price: 3290, wearCount: 7 }),
+      makeItem('tie', '#6e1f2c', { name: '酒紅條紋領帶', pattern: 'stripe', patternColor: '#c3a77c', price: 890, wearCount: 4 }),
+      makeItem('tie', '#1f2d4d', { name: '深藍素色領帶', price: 790, wearCount: 6 }),
+      makeItem('scarf', '#8a8c90', { name: '灰色羊毛圍巾', price: 890, wearCount: 4 }),
+      makeItem('cap', '#1b1b1d', { name: '黑色棒球帽', price: 590, wearCount: 15 }),
+      makeItem('backpack', '#1b1b1d', { name: '黑色後背包', price: 1890, wearCount: 40 })
+    ];
+  }
+
+  function sampleState(figure) {
+    const male = figure === 'male';
+    const I = male ? menItems() : womenItems();
     I.find(i => i.name === '灰色帽 T').status = 'laundry';
     const byName = n => I.find(i => i.name === n).id;
     // 範例穿搭紀錄（過去兩週）
     const logs = {};
-    const combos = [
+    const combos = male ? [
+      ['白色牛津襯衫', '炭灰西裝褲', '深咖啡德比鞋', '深藍西裝外套', '深藍素色領帶'],
+      ['黑色素 T', '直筒牛仔褲', '白色休閒鞋', '軍綠飛行外套'],
+      ['駝色針織衫', '卡其休閒褲', '咖啡短靴', '駝色羊毛大衣'],
+      ['白色素 T', '卡其休閒褲', '白色休閒鞋', '牛仔外套'],
+      ['深藍 Polo 衫', '直筒牛仔褲', '白色休閒鞋'],
+      ['灰色帽 T', '黑色運動褲', '白色休閒鞋', '黑色羽絨外套']
+    ] : [
       ['白色牛津襯衫', '炭灰西裝褲', '深咖啡樂福鞋', '深藍西裝外套'],
       ['黑色素 T', '直筒牛仔褲', '白色休閒鞋', '牛仔外套'],
       ['米白高領毛衣', '深藍百褶長裙', '咖啡短靴', '卡其風衣'],
@@ -95,17 +139,21 @@
       logs[daysAgo(d)] = { outfit: o, note: '' };
       Object.values(o).forEach(id => { const it = I.find(x => x.id === id); if (!it.lastWorn || it.lastWorn < daysAgo(d)) it.lastWorn = daysAgo(d); });
     });
-    I.forEach(it => { if (!it.lastWorn && it.wearCount > 0 && !['粉色雪紡上衣', '咖啡格紋 A 字裙'].includes(it.name)) it.lastWorn = daysAgo(20 + Math.floor(Math.random() * 30)); });
-    const outfits = [
+    I.forEach(it => { if (!it.lastWorn && it.wearCount > 0) it.lastWorn = daysAgo(20 + Math.floor(Math.random() * 30)); });
+    const outfits = male ? [
+      { id: uid(), name: '面試正裝', outfit: { top: byName('白色牛津襯衫'), bottom: byName('炭灰西裝褲'), outer: byName('深藍西裝外套'), shoes: byName('深咖啡德比鞋'), tie: byName('酒紅條紋領帶'), tucked: true }, created: Date.now() },
+      { id: uid(), name: '週末出遊', outfit: { top: byName('白色素 T'), bottom: byName('卡其休閒褲'), outer: byName('軍綠飛行外套'), shoes: byName('白色休閒鞋'), hat: byName('黑色棒球帽') }, created: Date.now() }
+    ] : [
       { id: uid(), name: '週一通勤', outfit: { top: byName('白色牛津襯衫'), bottom: byName('炭灰西裝褲'), outer: byName('深藍西裝外套'), shoes: byName('深咖啡樂福鞋'), tucked: true }, created: Date.now() },
       { id: uid(), name: '秋日約會', outfit: { top: byName('米白高領毛衣'), bottom: byName('深藍百褶長裙'), outer: byName('卡其風衣'), shoes: byName('咖啡短靴'), bag: byName('駝色斜背包') }, created: Date.now() }
     ];
     return {
-      version: 1, sample: true,
+      version: 1, sample: true, sampleFigure: male ? 'male' : 'female',
       items: I, outfits, logs,
-      body: Object.assign({}, global.AAvatar.DEFAULT_BODY),
-      current: { top: byName('白色牛津襯衫'), bottom: byName('直筒牛仔褲'), outer: byName('卡其風衣'), shoes: byName('深咖啡樂福鞋'), tucked: true },
-      settings: { city: 'taipei', autoLaundry: false }
+      body: Object.assign({}, global.AAvatar.DEFAULT_BODY, male ? Object.assign({ figure: 'male', height: 173 }, global.AAvatar.FIGURE_DEFAULTS.male) : {}),
+      current: male ? { top: byName('白色牛津襯衫'), bottom: byName('卡其休閒褲'), outer: byName('駝色羊毛大衣'), shoes: byName('深咖啡德比鞋'), tucked: true }
+        : { top: byName('白色牛津襯衫'), bottom: byName('直筒牛仔褲'), outer: byName('卡其風衣'), shoes: byName('深咖啡樂福鞋'), tucked: true },
+      settings: { city: 'taipei', autoLaundry: false, genderFilter: true }
     };
   }
 
@@ -139,13 +187,14 @@
       });
     },
     itemMap() { const m = {}; for (const it of this.state.items) m[it.id] = it; return m; },
-    reset(empty) {
-      const s = sampleState();
+    reset(empty, figure) {
+      const s = sampleState(figure || (this.state && this.state.body && this.state.body.figure));
       if (empty) { s.items = []; s.outfits = []; s.logs = {}; s.current = {}; s.sample = false; }
       const prev = this.state || {};
       if (prev.profile) s.profile = prev.profile;
       if (prev.onboarded) s.onboarded = true;
       if (prev.body) s.body = prev.body;
+      if (prev.settings) s.settings = Object.assign(s.settings, prev.settings);
       this.state = s; return this.save();
     },
     uid, dayStr, daysAgo, makeItem
