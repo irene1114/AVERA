@@ -4,14 +4,23 @@
   const G = global.AGarments;
   const DB_NAME = 'avera-wardrobe', STORE = 'kv', KEY = 'state', LS_KEY = 'avera-state-v1';
 
+  let dbPromise = null;
   function openDB() {
-    return new Promise((resolve, reject) => {
-      if (!global.indexedDB) return reject(new Error('no idb'));
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      // 部分瀏覽器（例如 Firefox 開啟本機檔案、無痕模式）IndexedDB 會失敗或卡住 → 2 秒後改用 localStorage
+      const timer = setTimeout(() => reject(new Error('idb timeout')), 2000);
+      try {
+        if (!global.indexedDB) throw new Error('no idb');
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+        req.onsuccess = () => { clearTimeout(timer); resolve(req.result); };
+        req.onerror = () => { clearTimeout(timer); reject(req.error); };
+        req.onblocked = () => { clearTimeout(timer); reject(new Error('idb blocked')); };
+      } catch (e) { clearTimeout(timer); reject(e); }
     });
+    dbPromise.catch(() => { dbPromise = null; });
+    return dbPromise;
   }
   async function idbGet() {
     const db = await openDB();
@@ -164,7 +173,7 @@
       let s = null;
       try { s = await idbGet(); } catch (e) {
         this.mode = 'ls';
-        try { s = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e2) { s = null; }
+        try { s = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e2) { s = null; this.mode = 'memory'; }
       }
       this.state = s && s.items ? s : sampleState();
       if (!s) await this.save();
@@ -177,7 +186,7 @@
         this._timer = setTimeout(async () => {
           try {
             if (this.mode === 'idb') await idbSet(this.state);
-            else localStorage.setItem(LS_KEY, JSON.stringify(this.state));
+            else if (this.mode === 'ls') localStorage.setItem(LS_KEY, JSON.stringify(this.state));
           } catch (e) {
             console.warn('儲存失敗', e);
             global.App && global.App.toast('儲存空間不足，請匯出備份後刪除部分照片');

@@ -21,6 +21,44 @@
     <main class="main" id="main" tabindex="-1"></main>
   </div>
 
+  <!-- 啟動檢查：程式正常載入後會自動隱藏；若一直看到這段，代表檔案沒有完整載入 -->
+  <div id="bootFail" style="position:fixed;inset:0;z-index:999;background:#f3eee6;color:#24201c;font-family:'Microsoft JhengHei','PingFang TC',sans-serif;padding:48px 24px;overflow:auto">
+    <div style="max-width:640px;margin:0 auto;background:#fff;border:1px solid #e4dcd0;border-radius:16px;padding:28px 32px;line-height:1.8">
+      <h2 style="margin:0 0 6px">AVERA 啟動中…</h2>
+      <p id="bootMsg" style="margin:0 0 14px;color:#6b635a">如果這個畫面停留超過幾秒，請依下列步驟檢查：</p>
+      <ol style="padding-left:22px;margin:0">
+        <li><b>先解壓縮再開啟。</b>不要直接在壓縮檔裡點兩下 index.html。請在 <code>AVERA.zip</code> 上按右鍵 →「<b>全部解壓縮</b>」，再到解壓縮出來的 <code>AVERA</code> 資料夾開啟 <code>index.html</code>。</li>
+        <li><b>用 Chrome 或 Edge 開啟。</b>在 index.html 上按右鍵 →「開啟檔案」→ 選 Google Chrome 或 Microsoft Edge（不要用記事本、VS Code 或舊版 Internet Explorer）。</li>
+        <li>確認 <code>index.html</code> 旁邊有 <code>css</code>、<code>js</code>、<code>assets</code> 三個資料夾。</li>
+        <li>仍然不行的話，改雙擊 <code>start.bat</code>（Windows）或 <code>start.command</code>（Mac）。</li>
+      </ol>
+      <pre id="bootErr" style="display:none;margin-top:16px;background:#f6ead7;color:#7a4b10;padding:12px;border-radius:10px;white-space:pre-wrap;font-size:13px"></pre>
+    </div>
+  </div>
+  <script>
+    // 任何未預期的錯誤都顯示在畫面上，方便回報
+    window.__showBootError = function (msg) {
+      var box = document.getElementById('bootFail'), pre = document.getElementById('bootErr');
+      if (!box || !pre) return;
+      box.style.display = 'block';
+      document.getElementById('bootMsg').textContent = '程式發生錯誤，請把下方的錯誤訊息截圖回報：';
+      pre.style.display = 'block'; pre.textContent += msg + '\n';
+    };
+    window.addEventListener('error', function (e) {
+      if (window.__averaReady) return;
+      var t = e.target, src = t && (t.src || t.href);
+      if (src && t !== window) {
+        // 找不到 css / js 檔：幾乎都是「沒有解壓縮」或「檔案被搬走」
+        document.getElementById('bootMsg').innerHTML = '<b style="color:#a33a2e">找不到程式檔案。</b>最常見的原因是直接在壓縮檔裡開啟，請看第 1 步：';
+        window.__showBootError('找不到檔案：' + decodeURI(src).split('/').slice(-2).join('/'));
+        document.getElementById('bootMsg').innerHTML = '<b style="color:#a33a2e">找不到程式檔案。</b>最常見的原因是直接在壓縮檔裡開啟，請看第 1 步：';
+      } else {
+        window.__showBootError((e.message || '載入失敗') + (e.filename ? '\n' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno : ''));
+      }
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) { if (!window.__averaReady) window.__showBootError(String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+  </script>
+
   <div class="modal" id="modal" aria-hidden="true">
     <div class="modal-backdrop" data-action="close-modal"></div>
     <div class="modal-card" role="dialog" aria-modal="true" id="modalCard"></div>

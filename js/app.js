@@ -38,7 +38,10 @@
     get S() { return Store.state; },
 
     async init() {
-      await Store.load();
+      try { await Store.load(); }
+      catch (e) { window.__showBootError && window.__showBootError('資料載入失敗：' + (e && e.message)); return; }
+      window.__averaReady = true;
+      const bf = document.getElementById('bootFail'); if (bf) bf.remove();
       this.renderNav();
       this.bind();
       const h = location.hash.slice(1);
@@ -556,7 +559,7 @@
       const size = new Blob([JSON.stringify(S)]).size;
       return `${this.head('Settings', '設定與備份', '')}
         <div class="stats-grid">
-          <div class="card pad"><h3>資料備份</h3><p class="small muted">所有衣物、照片與紀錄都只存在這台電腦的瀏覽器中（${Store.mode === 'idb' ? 'IndexedDB' : 'localStorage'}，目前約 ${(size / 1024 / 1024).toFixed(2)} MB）。換電腦或清除瀏覽器資料前，請先匯出備份。</p>
+          <div class="card pad"><h3>資料備份</h3><p class="small muted">所有衣物、照片與紀錄都只存在這台電腦的瀏覽器中（${Store.mode === 'idb' ? 'IndexedDB' : Store.mode === 'ls' ? 'localStorage' : '⚠️ 目前瀏覽器不允許儲存，關閉後資料會消失，請匯出備份'}，目前約 ${(size / 1024 / 1024).toFixed(2)} MB）。換電腦或清除瀏覽器資料前，請先匯出備份。</p>
             <div class="row"><button class="btn primary" data-action="export">${icon('dl')}匯出備份（JSON）</button><button class="btn" data-action="import">匯入備份</button></div></div>
           <div class="card pad"><h3>重新開始</h3><p class="small muted">${S.sample ? '目前使用的是範例衣櫥。' : ''}清空後即可從零開始建立自己的衣櫥；人偶外觀設定會保留。</p>
             <div class="row"><button class="btn danger" data-action="reset-empty">清空衣櫥，從零開始</button><button class="btn ghost" data-action="reset-sample">還原${S.body.figure === 'male' ? '男' : '女'}生範例衣櫥</button></div></div>
